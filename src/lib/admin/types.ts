@@ -1,3 +1,6 @@
+import type { TenantCreditBalances } from "./credit-balances";
+import type { CreditUsageTotals } from "./credit-usage";
+
 export type PageResult<T> = {
   items: T[];
   page: number;
@@ -16,6 +19,7 @@ export type PlatformKpis = {
 };
 
 export type BillingOverview = {
+  creditUsage: CreditUsageTotals[];
   planDistribution: {
     free: number;
     paid: number;
@@ -193,6 +197,9 @@ export type RecoveryCreditRefundDetail = RecoveryCreditRefundItem & {
 };
 
 export type TenantBilling = {
+  platform: "SHOPIFY" | "WOOCOMMERCE";
+  balances: TenantCreditBalances;
+  creditUsage: CreditUsageTotals[];
   subscription: {
     id: string;
     observedShopifyPlanHandle: string | null;

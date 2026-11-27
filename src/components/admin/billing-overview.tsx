@@ -7,6 +7,7 @@ import Link from "next/link";
 import { adminBillingReportStateLabel, adminI18n } from "@/i18n";
 import { buildUrl } from "@/lib/admin/query";
 import { Pagination } from "./pagination";
+import { CreditUsageSummary } from "./credit-financial-summary";
 
 function Metric({
   label,
@@ -44,6 +45,7 @@ export function BillingOverviewCards({
   overview: BillingOverview;
 }) {
   return (
+    <>
     <section
       className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       aria-label={adminI18n.t("billing.overview")}
@@ -81,6 +83,8 @@ export function BillingOverviewCards({
         actionLabel="Review and reconcile"
       />
     </section>
+    <CreditUsageSummary usage={overview.creditUsage} />
+    </>
   );
 }
 

@@ -14,6 +14,7 @@ import {
   RecoveryCreditPurchaseDrawer,
 } from "./billing-drawers";
 import { TenantBillingControls } from "./billing-controls";
+import { CreditBalanceSummary, CreditUsageSummary } from "./credit-financial-summary";
 
 type BillingView = "overview" | "usage" | "shopify" | "activity";
 
@@ -99,8 +100,8 @@ function Overview({ billing }: { billing: TenantBilling }) {
             value={subscription.lastSyncErrorCode ?? subscription.status}
           />
           <Value
-            label={adminI18n.t("billing.remaining")}
-            value={adminI18n.formatNumber(billing.allowance.remaining)}
+            label={adminI18n.t("billing.freeRemaining")}
+            value={billing.balances.free === null ? adminI18n.t("empty.unavailable") : adminI18n.formatNumber(billing.balances.free.remaining)}
           />
           <Value
             label={adminI18n.t("tenant.currentPeriodStart")}
@@ -157,31 +158,18 @@ function Overview({ billing }: { billing: TenantBilling }) {
 function Usage({ billing }: { billing: TenantBilling }) {
   const quantity = (value: string) => adminI18n.formatNumber(Number(value));
   return (
+    <div className="space-y-6">
+    <CreditBalanceSummary balances={billing.balances} />
+    <CreditUsageSummary usage={billing.creditUsage} />
     <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
       <h2 className="mb-4 text-lg font-semibold text-gray-950">
         {adminI18n.t("billing.entitlements")}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Value
-          label={adminI18n.t("billing.baseAllowance")}
-          value={adminI18n.formatNumber(billing.allowance.base)}
-        />
-        <Value
-          label={adminI18n.t("billing.committed")}
-          value={adminI18n.formatNumber(billing.allowance.committed)}
-        />
-        <Value
-          label={adminI18n.t("billing.reserved")}
-          value={adminI18n.formatNumber(billing.allowance.reserved)}
-        />
-        <Value
-          label={adminI18n.t("billing.remaining")}
-          value={adminI18n.formatNumber(billing.allowance.remaining)}
-        />
-        <Value
+        {billing.platform === "SHOPIFY" ? <Value
           label={adminI18n.t("billing.paidRecoveryUsage")}
           value={quantity(billing.paidRecoveryUsage)}
-        />
+        /> : null}
         <Value
           label={adminI18n.t("billing.automatedMessageUsage")}
           value={
@@ -261,6 +249,7 @@ function Usage({ billing }: { billing: TenantBilling }) {
         </dl>
       </details>
     </section>
+    </div>
   );
 }
 

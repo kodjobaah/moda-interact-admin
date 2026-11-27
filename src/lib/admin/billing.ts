@@ -20,6 +20,8 @@ import {
   billingOverrideState,
   effectiveOutboundHardCap,
 } from "./billing-presentation.mjs";
+import { projectTenantCreditBalances } from "./credit-balances";
+import { readCreditUsageTotals } from "./credit-usage";
 
 const MAX_PAGE_SIZE = 50;
 
@@ -151,7 +153,7 @@ function decimalValue(value: Prisma.Decimal | null | undefined): string {
 
 export async function getBillingOverview(): Promise<BillingOverview> {
   await requirePlatformAdminRead();
-  const [free, paid, unmapped, syncError, paidUsage, reportStateCounts] =
+  const [free, paid, unmapped, syncError, paidUsage, reportStateCounts, creditUsage] =
     await Promise.all([
       prisma.shop.count({
         where: {
@@ -172,6 +174,7 @@ export async function getBillingOverview(): Promise<BillingOverview> {
       prisma.usageEvent.aggregate({
         where: {
           metric: UsageMetric.RECOVERY_CONVERSATION,
+          provider: "SHOPIFY",
           shopifyReportState: ShopifyReportState.REPORTED,
         },
         _sum: { quantity: true },
@@ -182,14 +185,16 @@ export async function getBillingOverview(): Promise<BillingOverview> {
             [
               state,
               await prisma.usageEvent.count({
-                where: { shopifyReportState: state },
+                where: { provider: "SHOPIFY", shopifyReportState: state },
               }),
             ] as const,
         ),
       ),
+      readCreditUsageTotals(prisma),
     ]);
 
   return {
+    creditUsage,
     planDistribution: { free, paid, unmapped, syncError },
     freeExhausted: null,
     paidRecoveryUsage: decimalValue(paidUsage._sum.quantity),
@@ -309,10 +314,23 @@ export async function getTenantBilling(
   includeLedger = true,
 ): Promise<TenantBilling | null> {
   await requirePlatformAdminRead();
-  const subscription = await prisma.subscription.findUnique({
+  const facts = await prisma.subscription.findUnique({
     where: { shopId },
     select: {
       id: true,
+      shopId: true,
+      planId: true,
+      billingPeriodId: true,
+      providerCoverageEndAt: true,
+      shop: { select: {
+        id: true, platform: true,
+        entitlementCounters: { where: { counter: { in: [EntitlementCounter.LIFETIME_FREE_RECOVERY_CREDITS, EntitlementCounter.PURCHASED_RECOVERY_CREDITS] } },
+          select: { shopId: true, counter: true, grantedQuantity: true, committedQuantity: true, reservedQuantity: true, refundingQuantity: true } },
+        merchantPromotionSelection: { select: { shopId: true, promotionalCreditGrant: { select: {
+          shopId: true, quantity: true, committedQuantity: true, reservedQuantity: true,
+          campaign: { select: { scope: true, targetPlanId: true, targetShopId: true, status: true, startsAt: true, expiresAt: true } },
+        } } } },
+      } },
       observedShopifyPlanHandle: true,
       status: true,
       currentPeriodStart: true,
@@ -325,41 +343,42 @@ export async function getTenantBilling(
       lastSyncErrorCode: true,
       plan: {
         select: {
+          id: true,
+          active: true,
           name: true,
           kind: true,
+          shopifyPlanHandle: true,
           shopifyUsageEventHandle: true,
         },
       },
       pendingPlan: { select: { name: true } },
       billingPeriod: {
-        select: { id: true, periodStart: true, periodEnd: true, status: true },
+        select: { id: true, periodStart: true, periodEnd: true, status: true,
+          shopId: true, subscriptionId: true, planId: true, shopifyPlanHandleSnapshot: true, planKindSnapshot: true,
+          includedRecoveryCreditsGranted: true,
+          entitlementCounters: { where: { counter: "INCLUDED_RECOVERY_CREDITS" }, select: {
+            shopId: true, billingPeriodId: true, counter: true, grantedQuantity: true,
+            committedQuantity: true, reservedQuantity: true, forfeitedQuantity: true, currentAllowanceQuantity: true,
+          } },
+        },
       },
     },
   });
-  if (!subscription) return null;
+  if (!facts) return null;
 
+  const { shop, ...subscription } = facts;
   const now = new Date();
-  const [counter, usage, automatedMessages, override, policy, ledger] =
+  const balances = projectTenantCreditBalances(facts, now);
+  const [creditUsage, usage, automatedMessages, override, policy, ledger] =
     await Promise.all([
-      prisma.shopEntitlementCounter.findUnique({
-        where: {
-          shopId_counter: {
-            shopId,
-            counter: EntitlementCounter.LIFETIME_FREE_RECOVERY_CREDITS,
-          },
-        },
-        select: {
-          grantedQuantity: true,
-          committedQuantity: true,
-          reservedQuantity: true,
-        },
-      }),
+      readCreditUsageTotals(prisma, { shopId, provider: shop.platform }),
       prisma.usageEvent.aggregate({
         where: {
           shopId,
           billingPeriodId:
             subscription.billingPeriod?.id ?? "__no_billing_period__",
           metric: UsageMetric.RECOVERY_CONVERSATION,
+          provider: "SHOPIFY",
           shopifyReportState: ShopifyReportState.REPORTED,
           ...(subscription.plan?.shopifyUsageEventHandle
             ? { shopifyEventHandle: subscription.plan.shopifyUsageEventHandle }
@@ -373,6 +392,7 @@ export async function getTenantBilling(
               shopId,
               billingPeriodId: subscription.billingPeriod.id,
               metric: UsageMetric.OUTBOUND_AUTOMATED_MESSAGE,
+              provider: shop.platform,
             },
             _sum: { quantity: true },
           })
@@ -403,9 +423,9 @@ export async function getTenantBilling(
         : Promise.resolve(pageResult([], 1, ledgerPageSize, 0)),
     ]);
 
-  const baseAllowance = counter?.grantedQuantity ?? 0;
-  const committed = counter?.committedQuantity ?? 0;
-  const reserved = counter?.reservedQuantity ?? 0;
+  const baseAllowance = balances.free?.granted ?? 0;
+  const committed = balances.free?.committed ?? 0;
+  const reserved = balances.free?.reserved ?? 0;
   const overrideState = billingOverrideState(override, now);
   const overrideActive = overrideState === "ACTIVE";
   const configuredHardLimit = overrideActive
@@ -419,6 +439,9 @@ export async function getTenantBilling(
   );
   return {
     subscription,
+    platform: shop.platform,
+    balances,
+    creditUsage,
     allowance: {
       base: baseAllowance,
       committed,
