@@ -20,6 +20,7 @@ export function Sidebar({
     | "platform-configuration"
     | "platform-policy"
     | "background-runtime"
+    | "recovery-retry-resolutions"
     | "store-categories"
     | "whatsapp-templates"
     | "agent-instructions"
@@ -40,6 +41,7 @@ export function Sidebar({
     active === "platform-configuration" ||
     active === "platform-policy" ||
     active === "background-runtime" ||
+    active === "recovery-retry-resolutions" ||
     active === "store-categories" ||
     active === "whatsapp-templates" ||
     active === "agent-instructions" ||
@@ -179,6 +181,13 @@ export function Sidebar({
                 className={`${base} !rounded-md px-3 py-2 text-sm ${active === "background-runtime" ? selected : idle}`}
               >
                 {adminI18n.t("nav.backgroundRuntime")}
+              </Link>
+              <Link
+                href="/system-controls/recovery-retry-resolutions"
+                aria-current={active === "recovery-retry-resolutions" ? "page" : undefined}
+                className={`${base} !rounded-md px-3 py-2 text-sm ${active === "recovery-retry-resolutions" ? selected : idle}`}
+              >
+                {adminI18n.t("nav.recoveryRetryResolutions")}
               </Link>
               <Link
                 href="/system-controls/store-categories"

@@ -56,6 +56,12 @@ export function RecoveryDrawer({
               <div><dt>Generation</dt><dd className="font-semibold text-gray-800">{recovery.generation}</dd></div>
               <div><dt>Last external activity</dt><dd className="font-semibold text-gray-800">{formatDateTime(recovery.lastExternalActivityAt)}</dd></div>
             </dl>
+            <Link
+              href={`/system-controls/recovery-retry-resolutions?${new URLSearchParams({ view: 'all', recoveryId: recovery.id })}`}
+              className="mt-3 inline-block text-sm font-medium text-[var(--brand-700)] underline"
+            >
+              {adminI18n.t('retryResolution.open')}
+            </Link>
           </div>
           <Link
             href={closeHref}

@@ -20,6 +20,7 @@ export async function AdminShell({
     | "platform-configuration"
     | "platform-policy"
     | "background-runtime"
+    | "recovery-retry-resolutions"
     | "store-categories"
     | "whatsapp-templates"
     | "agent-instructions"
