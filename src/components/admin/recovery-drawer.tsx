@@ -7,19 +7,23 @@ import { RecoveryCartTab } from './recovery-cart-tab';
 import { RecoveryConversationTab } from './recovery-conversation-tab';
 import { RecoveryDrawerTabLink } from './recovery-drawer-tab-link';
 import { RecoveryLifecycleTab } from './recovery-lifecycle-tab';
+import { RecoveryDeliveryTab } from './recovery-delivery-tab';
+import type { AdminRecoveryDeliveryResult } from '@/lib/admin/recovery-delivery-reader';
 import { StatusBadge } from './status-badge';
 import { adminI18n } from '@/i18n';
 
-export type DrawerTab = 'conversation' | 'cart' | 'lifecycle';
+export type DrawerTab = 'conversation' | 'cart' | 'lifecycle' | 'delivery';
 
 export function RecoveryDrawer({
   recovery,
   tab,
   params,
+  delivery = null,
 }: {
   recovery: RecoveryDetail;
   tab: DrawerTab;
   params: Record<string, string>;
+  delivery?: AdminRecoveryDeliveryResult | null;
 }) {
   const closeHref = withParamUpdates('/', params, {
     recoveryId: null,
@@ -73,7 +77,7 @@ export function RecoveryDrawer({
         </div>
 
         <nav
-          className="flex gap-5 border-b border-gray-200 px-6"
+          className="flex flex-wrap gap-x-4 border-b border-gray-200 px-6"
           aria-label={adminI18n.t('recovery.tabs')}
         >
           <RecoveryDrawerTabLink
@@ -94,6 +98,12 @@ export function RecoveryDrawer({
             current={tab}
             params={params}
           />
+          <RecoveryDrawerTabLink
+            label={adminI18n.t('recoveryDelivery.tab')}
+            value="delivery"
+            current={tab}
+            params={params}
+          />
         </nav>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-white p-6">
@@ -101,6 +111,7 @@ export function RecoveryDrawer({
             <RecoveryConversationTab recovery={recovery} params={params} />
           ) : null}
           {tab === 'cart' ? <RecoveryCartTab recovery={recovery} /> : null}
+          {tab === 'delivery' ? <RecoveryDeliveryTab result={delivery} recoveryId={recovery.id} /> : null}
           {tab === 'lifecycle' ? (
             <RecoveryLifecycleTab recovery={recovery} />
           ) : null}

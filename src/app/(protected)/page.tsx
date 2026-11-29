@@ -7,6 +7,7 @@ import {
   type DrawerTab,
 } from "@/components/admin/recovery-drawer";
 import { TenantTable } from "@/components/admin/tenant-table";
+import { readAdminRecoveryDelivery } from "@/lib/admin/recovery-delivery-reader";
 import {
   getCustomerRecoveries,
   getRecoveryDetail,
@@ -85,7 +86,7 @@ export default async function Home({ searchParams }: PageProps) {
   const messagePage = positiveInt(rawParams.messagePage);
   const rawDrawerTab = firstParam(rawParams.drawerTab);
   const drawerTab: DrawerTab =
-    rawDrawerTab === "cart" || rawDrawerTab === "lifecycle"
+    rawDrawerTab === "cart" || rawDrawerTab === "lifecycle" || rawDrawerTab === "delivery"
       ? rawDrawerTab
       : "conversation";
   const saved = firstParam(rawParams.saved) === "1";
@@ -188,6 +189,10 @@ export default async function Home({ searchParams }: PageProps) {
         })
       : null;
 
+  const delivery = recovery && drawerTab === "delivery"
+    ? await readAdminRecoveryDelivery({ shopId: recovery.shopId, recoveryId: recovery.id })
+    : null;
+
   const returnTo = withParamUpdates("/", params, {
     saved: null,
     discountSyncRequested: null,
@@ -282,7 +287,7 @@ export default async function Home({ searchParams }: PageProps) {
       </div>
 
       {recovery ? (
-        <RecoveryDrawer recovery={recovery} tab={drawerTab} params={params} />
+        <RecoveryDrawer recovery={recovery} tab={drawerTab} params={params} delivery={delivery} />
       ) : null}
     </AdminShell>
   );

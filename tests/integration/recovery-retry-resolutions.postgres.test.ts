@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { PrismaClient, type ShopPlatform } from '@prisma/client';
+import { createRecoveryIdempotencyKey } from '@modainteract/moda-interact-shared/billing';
+import { deliveryOwnerSelect, readOwnedRecoveryDelivery } from '../../src/lib/admin/recovery-delivery/read.ts';
 import { executeRetryRepairRelease } from '../../src/lib/admin/recovery-retry-repair-resolution.ts';
 import { executeRetryReviewResolution } from '../../src/lib/admin/recovery-retry-review-resolution.ts';
 import { executeRetryResolutionBatch } from '../../src/lib/admin/recovery-retry-resolution-batch.ts';
@@ -104,3 +106,49 @@ test('real PostgreSQL: terminal unknown-code review remains terminal and cannot 
   assert.equal(current.providerFailureCode, '999999'); assert.equal(current.repairResolution?.disposition, 'REVIEW_TERMINAL');
   assert.deepEqual(await db.usageReservation.findUniqueOrThrow({ where: { id: fixture.reservation.id } }), fixture.reservation);
 });
+
+for (const platform of ['SHOPIFY', 'WOOCOMMERCE'] as const) {
+  test(`real PostgreSQL: ${platform} Admin diagnostics correlate receipts, repair and exact financial evidence without writes`, async () => {
+    const fixture = await makeFixture(platform);
+    const actor = await makeAdmin();
+    const sourceKey = createRecoveryIdempotencyKey(fixture.shop.id, `recovery-outreach:${fixture.attempt.id}`);
+    await db.usageReservation.update({ where: { id: fixture.reservation.id }, data: { sourceKey } });
+    await db.usageEvent.update({ where: { id: fixture.reservation.committedUsageEventId! }, data: {
+      idempotencyKey: createRecoveryIdempotencyKey(fixture.shop.id, sourceKey),
+    } });
+    await db.usageEvent.update({ where: { id: fixture.reservation.compensationUsageEventId! }, data: {
+      idempotencyKey: `arch028-undelivered:${fixture.reservation.id}`,
+    } });
+    const receipt = await db.conversationDeliveryStatusReceipt.create({ data: {
+      providerAccountId: '101', providerPhoneNumberId: '202', providerMessageId: fixture.message.providerMessageId!,
+      status: 'FAILED', providerTimestamp: failedAt, receivedAt: failedAt, failureCode: '190',
+    } });
+    // Identical provider message ID on a different historical sender must not join.
+    const foreign = await db.conversationDeliveryStatusReceipt.create({ data: {
+      providerAccountId: '101', providerPhoneNumberId: '303', providerMessageId: fixture.message.providerMessageId!,
+      status: 'FAILED', providerTimestamp: failedAt, receivedAt: failedAt, failureCode: '131049',
+    } });
+    await db.backgroundRuntimeConfig.upsert({ where: { id: 'default' }, create: { id: 'default' }, update: {} });
+    const read = () => db.$transaction(async tx => {
+      const owner = await tx.checkoutRecovery.findFirstOrThrow({ where: { id: fixture.recovery.id, shopId: fixture.shop.id }, select: deliveryOwnerSelect });
+      return readOwnedRecoveryDelivery(tx, { owner, shopId: fixture.shop.id, platform, now: resolvedAt });
+    }, { isolationLevel: 'RepeatableRead' });
+    const before = await read();
+    assert.equal(before.projection.initial.retryStatus, 'REPAIR_REQUIRED');
+    assert.equal(before.projection.initial.history[0]?.credit.state, 'RESTORED_SPENDABLE');
+    assert.equal(before.attempts[0]?.funding?.compensationUsageEventId, fixture.reservation.compensationUsageEventId);
+    assert.deepEqual(before.attempts[0]?.receipts.map(row => row.id), [receipt.id]);
+    assert.ok(!JSON.stringify(before).includes(foreign.id));
+    assert.doesNotMatch(JSON.stringify(before), /Disposable fixture|15551234567/);
+    await executeRetryRepairRelease(db, actor, { ...fixture.target, ...auditFields }, () => resolvedAt);
+    const reservationBeforeRead = await db.usageReservation.findUniqueOrThrow({ where: { id: fixture.reservation.id } });
+    const after = await read();
+    assert.equal(after.projection.initial.retryStatus, 'AWAITING_REVALIDATION');
+    assert.equal(after.projection.initial.recordedNotBeforeAt, resolvedAt.toISOString());
+    assert.equal(after.attempts[0]?.intent?.manual?.actorPlatformAdminId, actor.id);
+    assert.equal(after.attempts[0]?.message?.providerFailureCode, '190');
+    assert.deepEqual(await db.usageReservation.findUniqueOrThrow({ where: { id: fixture.reservation.id } }), reservationBeforeRead);
+    assert.equal(await db.usageEvent.count({ where: { shopId: fixture.shop.id } }), 2);
+    assert.equal(await db.recoveryOutreachAttempt.count({ where: { checkoutRecoveryId: fixture.recovery.id } }), 1);
+  });
+}
