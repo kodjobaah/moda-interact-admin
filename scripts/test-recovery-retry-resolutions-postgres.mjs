@@ -24,7 +24,12 @@ try {
   const migrationDirectory = readdirSync(migrations)
     .filter((name) => /^\d{14}_/.test(name))
     .sort();
-  assert.ok(migrationDirectory.includes("20261128203000_recovery_retry_automatic_repair_evidence"), "Patch 4c.2c database migration missing.");
+  assert.ok(
+    migrationDirectory.includes(
+      "20261128203000_recovery_retry_automatic_repair_evidence",
+    ),
+    "Patch 4c.2c database migration missing.",
+  );
   docker([
     "run",
     "--detach",
@@ -110,11 +115,16 @@ try {
       stdio: "inherit",
     },
   );
-  console.log("PASS Admin delivery retry resolution disposable PostgreSQL tests");
+  console.log(
+    "PASS Admin delivery retry resolution disposable PostgreSQL tests",
+  );
 } catch (error) {
   if (started) {
-    try { console.error(docker(["logs", "--tail", "100", container])); }
-    catch (logError) { console.error("Disposable PostgreSQL diagnostics failed", logError); }
+    try {
+      console.error(docker(["logs", "--tail", "100", container]));
+    } catch (logError) {
+      console.error("Disposable PostgreSQL diagnostics failed", logError);
+    }
   }
   throw error;
 } finally {

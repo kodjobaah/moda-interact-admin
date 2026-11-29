@@ -28,6 +28,7 @@ export function parseOptions(argv) {
     "--confirm-immutable-audit-purge",
     "--confirm-immutable-consent-purge",
     "--prelaunch-production-reset",
+    "--purge-test-marketing-history",
   ]);
   for (let index = 0; index < rest.length; index += 1) {
     const entry = rest[index];
@@ -72,6 +73,8 @@ export function parseOptions(argv) {
   // Keep ordinary development CLI options backward-compatible.
   if (values.has("--prelaunch-production-reset"))
     options.prelaunchProductionReset = true;
+  if (values.has("--purge-test-marketing-history"))
+    options.purgeTestMarketingHistory = true;
   if (values.has("--confirm-database"))
     options.confirmDatabase = values.get("--confirm-database");
   if (values.has("--backup-file"))

@@ -15,8 +15,15 @@ type Scope = { shopId: string; provider: CreditUsageTotals["provider"] };
 /** Internal read used only by the authorized Admin billing readers. Match the
  * merchant ledger's original-debit ownership, without relying on provider
  * report state, or counting purchase, message or attempt rows as credits. */
-export async function readCreditUsageTotals(db: Pick<PrismaClient, "$queryRaw">, scope?: Scope): Promise<CreditUsageTotals[]> {
-  if (scope && (!scope.shopId || !["SHOPIFY", "WOOCOMMERCE"].includes(scope.provider))) throw new Error("Invalid credit usage scope");
+export async function readCreditUsageTotals(
+  db: Pick<PrismaClient, "$queryRaw">,
+  scope?: Scope,
+): Promise<CreditUsageTotals[]> {
+  if (
+    scope &&
+    (!scope.shopId || !["SHOPIFY", "WOOCOMMERCE"].includes(scope.provider))
+  )
+    throw new Error("Invalid credit usage scope");
   const rows = await db.$queryRaw<CreditUsageTotals[]>(Prisma.sql`
     SELECT e."provider",
       trim_scale(COALESCE(SUM(e."quantity") FILTER (WHERE e."quantity" > 0), 0))::text AS "debited",
@@ -39,8 +46,19 @@ export async function readCreditUsageTotals(db: Pick<PrismaClient, "$queryRaw">,
       ${scope ? Prisma.sql`AND e."shopId" = ${scope.shopId} AND e."provider" = ${scope.provider}` : Prisma.empty}
     GROUP BY e."provider"
   `);
-  const providers: CreditUsageTotals["provider"][] = scope ? [scope.provider] : ["SHOPIFY", "WOOCOMMERCE"];
-  return providers.map(provider => rows.find(row => row.provider === provider) ?? {
-    provider, debited: "0", corrected: "0", net: "0", restoredSpendable: "0", heldForRefund: "0", historicalOnly: "0",
-  });
+  const providers: CreditUsageTotals["provider"][] = scope
+    ? [scope.provider]
+    : ["SHOPIFY", "WOOCOMMERCE"];
+  return providers.map(
+    (provider) =>
+      rows.find((row) => row.provider === provider) ?? {
+        provider,
+        debited: "0",
+        corrected: "0",
+        net: "0",
+        restoredSpendable: "0",
+        heldForRefund: "0",
+        historicalOnly: "0",
+      },
+  );
 }

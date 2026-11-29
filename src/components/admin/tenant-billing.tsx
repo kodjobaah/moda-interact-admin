@@ -18,7 +18,10 @@ import {
   RecoveryCreditPurchaseDrawer,
 } from "./billing-drawers";
 import { TenantBillingControls } from "./billing-controls";
-import { CreditBalanceSummary, CreditUsageSummary } from "./credit-financial-summary";
+import {
+  CreditBalanceSummary,
+  CreditUsageSummary,
+} from "./credit-financial-summary";
 
 type BillingView = "overview" | "usage" | "shopify" | "activity";
 
@@ -105,7 +108,11 @@ function Overview({ billing }: { billing: TenantBilling }) {
           />
           <Value
             label={adminI18n.t("billing.freeRemaining")}
-            value={billing.balances.free === null ? adminI18n.t("empty.unavailable") : adminI18n.formatNumber(billing.balances.free.remaining)}
+            value={
+              billing.balances.free === null
+                ? adminI18n.t("empty.unavailable")
+                : adminI18n.formatNumber(billing.balances.free.remaining)
+            }
           />
           <Value
             label={adminI18n.t("tenant.currentPeriodStart")}
@@ -163,98 +170,100 @@ function Usage({ billing }: { billing: TenantBilling }) {
   const quantity = (value: string) => adminI18n.formatNumber(Number(value));
   return (
     <div className="space-y-6">
-    <CreditBalanceSummary balances={billing.balances} />
-    <CreditUsageSummary usage={billing.creditUsage} />
-    <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-4 text-lg font-semibold text-gray-950">
-        {adminI18n.t("billing.entitlements")}
-      </h2>
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {billing.platform === "SHOPIFY" ? <Value
-          label={adminI18n.t("billing.paidRecoveryUsage")}
-          value={quantity(billing.paidRecoveryUsage)}
-        /> : null}
-        <Value
-          label={adminI18n.t("billing.automatedMessageUsage")}
-          value={
-            billing.currentPeriodAutomatedMessageQuantity === null
-              ? adminI18n.t("empty.unavailable")
-              : quantity(billing.currentPeriodAutomatedMessageQuantity)
-          }
-        />
-        <Value
-          label={adminI18n.t("billing.effectiveOutboundHardCap")}
-          value={
-            billing.effectiveOutboundHardCap === null
-              ? adminI18n.t("empty.unavailable")
-              : adminI18n.formatNumber(billing.effectiveOutboundHardCap)
-          }
-        />
-      </dl>
-      <details className="mt-6 border-t border-gray-100 pt-4">
-        <summary className="cursor-pointer text-sm font-semibold text-gray-700">
-          {adminI18n.t("billing.advancedLimits")}
-        </summary>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+      <CreditBalanceSummary balances={billing.balances} />
+      <CreditUsageSummary usage={billing.creditUsage} />
+      <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-lg font-semibold text-gray-950">
+          {adminI18n.t("billing.entitlements")}
+        </h2>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {billing.platform === "SHOPIFY" ? (
+            <Value
+              label={adminI18n.t("billing.paidRecoveryUsage")}
+              value={quantity(billing.paidRecoveryUsage)}
+            />
+          ) : null}
           <Value
-            label={adminI18n.t("billing.hardLimit")}
+            label={adminI18n.t("billing.automatedMessageUsage")}
             value={
-              billing.platformDefaultOutboundHardLimit === null
+              billing.currentPeriodAutomatedMessageQuantity === null
                 ? adminI18n.t("empty.unavailable")
-                : adminI18n.formatNumber(
-                    billing.platformDefaultOutboundHardLimit,
-                  )
+                : quantity(billing.currentPeriodAutomatedMessageQuantity)
             }
           />
           <Value
-            label={adminI18n.t("billing.platformOutboundHardCap")}
+            label={adminI18n.t("billing.effectiveOutboundHardCap")}
             value={
-              billing.platformAbsoluteOutboundHardLimit === null
+              billing.effectiveOutboundHardCap === null
                 ? adminI18n.t("empty.unavailable")
-                : adminI18n.formatNumber(
-                    billing.platformAbsoluteOutboundHardLimit,
-                  )
+                : adminI18n.formatNumber(billing.effectiveOutboundHardCap)
             }
           />
-          <Value
-            label={adminI18n.t("billing.overrideState")}
-            value={
-              billing.overrideState === "ACTIVE"
-                ? adminI18n.t("billing.overrideActive")
-                : billing.overrideState === "EXPIRED"
-                  ? adminI18n.t("billing.overrideExpired")
-                  : adminI18n.t("billing.defaultPolicy")
-            }
-          />
-          {billing.override ? (
-            <Value
-              label={adminI18n.t("billing.outboundHardLimit")}
-              value={
-                billing.override.outboundHardLimit === null
-                  ? adminI18n.t("empty.unavailable")
-                  : adminI18n.formatNumber(billing.override.outboundHardLimit)
-              }
-            />
-          ) : null}
-          {billing.override ? (
-            <Value
-              label={adminI18n.t("billing.overrideReason")}
-              value={billing.override.reason}
-            />
-          ) : null}
-          {billing.override ? (
-            <Value
-              label={adminI18n.t("billing.expiresAt")}
-              value={
-                billing.override.expiresAt
-                  ? adminI18n.formatDateTime(billing.override.expiresAt)
-                  : adminI18n.t("empty.notRecorded")
-              }
-            />
-          ) : null}
         </dl>
-      </details>
-    </section>
+        <details className="mt-6 border-t border-gray-100 pt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-gray-700">
+            {adminI18n.t("billing.advancedLimits")}
+          </summary>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Value
+              label={adminI18n.t("billing.hardLimit")}
+              value={
+                billing.platformDefaultOutboundHardLimit === null
+                  ? adminI18n.t("empty.unavailable")
+                  : adminI18n.formatNumber(
+                      billing.platformDefaultOutboundHardLimit,
+                    )
+              }
+            />
+            <Value
+              label={adminI18n.t("billing.platformOutboundHardCap")}
+              value={
+                billing.platformAbsoluteOutboundHardLimit === null
+                  ? adminI18n.t("empty.unavailable")
+                  : adminI18n.formatNumber(
+                      billing.platformAbsoluteOutboundHardLimit,
+                    )
+              }
+            />
+            <Value
+              label={adminI18n.t("billing.overrideState")}
+              value={
+                billing.overrideState === "ACTIVE"
+                  ? adminI18n.t("billing.overrideActive")
+                  : billing.overrideState === "EXPIRED"
+                    ? adminI18n.t("billing.overrideExpired")
+                    : adminI18n.t("billing.defaultPolicy")
+              }
+            />
+            {billing.override ? (
+              <Value
+                label={adminI18n.t("billing.outboundHardLimit")}
+                value={
+                  billing.override.outboundHardLimit === null
+                    ? adminI18n.t("empty.unavailable")
+                    : adminI18n.formatNumber(billing.override.outboundHardLimit)
+                }
+              />
+            ) : null}
+            {billing.override ? (
+              <Value
+                label={adminI18n.t("billing.overrideReason")}
+                value={billing.override.reason}
+              />
+            ) : null}
+            {billing.override ? (
+              <Value
+                label={adminI18n.t("billing.expiresAt")}
+                value={
+                  billing.override.expiresAt
+                    ? adminI18n.formatDateTime(billing.override.expiresAt)
+                    : adminI18n.t("empty.notRecorded")
+                }
+              />
+            ) : null}
+          </dl>
+        </details>
+      </section>
     </div>
   );
 }

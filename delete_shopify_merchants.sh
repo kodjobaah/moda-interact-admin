@@ -12,13 +12,32 @@ case "${1:---preview}" in
     --preview) mode=preview; prelaunch=false ;;
     --execute) mode=execute; prelaunch=false ;;
     --prelaunch-preview) mode=preview; prelaunch=true ;;
+    --prelaunch-rehearse) mode=rehearse; prelaunch=true ;;
     --prelaunch-execute) mode=execute; prelaunch=true ;;
-    *) printf 'Usage: %s [--preview|--execute|--prelaunch-preview|--prelaunch-execute]\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s [--preview|--execute|--prelaunch-preview|--prelaunch-rehearse|--prelaunch-execute] [--shop DOMAIN] [--purge-test-marketing-history]\n' "$0" >&2; exit 2 ;;
 esac
-if (( $# > 1 )); then
-    printf 'Unexpected arguments. Usage: %s [--preview|--execute|--prelaunch-preview|--prelaunch-execute]\n' "$0" >&2
+if (( $# > 0 )); then shift; fi
+target_shop=''
+purge_test_marketing_history=0
+while (( $# > 0 )); do
+    case "$1" in
+        --shop)
+            [[ $# -ge 2 && -z "$target_shop" && "$2" =~ ^[a-z0-9][a-z0-9-]*\.myshopify\.com$ ]] || { printf 'Expected one exact Shopify domain after --shop.\n' >&2; exit 2; }
+            target_shop="$2"; shift 2 ;;
+        --purge-test-marketing-history)
+            [[ "$purge_test_marketing_history" == 0 ]] || { printf 'Duplicate purge option.\n' >&2; exit 2; }
+            purge_test_marketing_history=1; shift ;;
+        *) printf 'Unexpected argument: %s\n' "$1" >&2; exit 2 ;;
+    esac
+done
+if [[ "$purge_test_marketing_history" == 1 && ( "$prelaunch" != true || -z "$target_shop" ) ]]; then
+    printf 'Test marketing history purge requires prelaunch mode and one exact --shop domain.\n' >&2
     exit 2
 fi
+# Keep empty argument arrays portable to the macOS Bash 3.2 shell.
+preview_args=(--prelaunch-preview)
+if [[ -n "$target_shop" ]]; then preview_args+=(--shop "$target_shop"); fi
+if [[ "$purge_test_marketing_history" == 1 ]]; then preview_args+=(--purge-test-marketing-history); fi
 
 if [[ -z "${DATABASE_URL:-}" ]]; then
     printf 'DATABASE_URL must point to the intended disposable development/test database.\n' >&2
@@ -69,12 +88,20 @@ printf 'External Shopify stores, Redis jobs, R2 objects, and provider resources 
 
 woo_before="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c \
     "SELECT \"id\", \"domain\" FROM \"commerce\".\"Shop\" WHERE \"platform\" = 'WOOCOMMERCE' ORDER BY \"id\";" )"
-shops="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c '
+all_shops="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c '
     SELECT shop."domain", shop."id"
     FROM "commerce"."Shop" AS shop
     WHERE shop."platform" = '\''SHOPIFY'\''
     ORDER BY shop."domain", shop."id";
 ')"
+shops="$all_shops"
+expected_remaining_shops=''
+if [[ -n "$target_shop" ]]; then
+    # Filter exact values, not regular expressions or interpolated SQL.
+    shops="$(printf '%s\n' "$all_shops" | awk -F '|' -v domain="$target_shop" '$1 == domain')"
+    expected_remaining_shops="$(printf '%s\n' "$all_shops" | awk -F '|' -v domain="$target_shop" 'NF && $1 != domain')"
+    [[ -n "$shops" && "$shops" != *$'\n'* ]] || { printf 'Expected exactly one Shopify merchant matching --shop.\n' >&2; exit 1; }
+fi
 if [[ -z "$shops" ]]; then
     printf 'No Shopify shops found. Nothing to do.\n'
     exit 0
@@ -83,6 +110,7 @@ printf '\nShopify shops targeted:\n%s\n' "$shops"
 
 # Separate production authorisation from the existing dev/test delete path.
 flags=(--confirm-test-data --confirm-workers-stopped)
+if [[ "$purge_test_marketing_history" == 1 ]]; then flags+=(--purge-test-marketing-history); fi
 backup_path=''
 restore_container=''
 backup_partial=''
@@ -96,15 +124,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ "$mode" == execute ]]; then
+if [[ "$mode" == execute || "$mode" == rehearse ]]; then
     if [[ ! -r /dev/tty || ! -w /dev/tty ]]; then
         printf 'Deletion requires an interactive terminal.\n' >&2
         exit 1
     fi
-    printf '\nDESTRUCTIVE: Stop ALL API, Shopify, Admin, Background, Commerce and messaging/queue writers first.\n'
+    if [[ "$mode" == rehearse ]]; then
+        printf '\nREHEARSAL ONLY: production is read for backup; deletion runs only in the local restored copy.\n'
+    else
+        printf '\nDESTRUCTIVE: Stop ALL API, Shopify, Admin, Background, Commerce and messaging/queue writers first.\n'
+    fi
     printf 'No external Shopify subscription, Redis job or R2 object is automatically removed.\n'
     if [[ "$prelaunch" == true ]]; then
-        printf 'PRE-LAUNCH ONLY: this deletes ALL currently observed SHOPIFY merchants and their complete merchant-owned Moda DB history.\n'
+        printf 'PRE-LAUNCH ONLY: the deletion scope is the Shopify TEST merchants listed above.\n'
         read -r -p 'Type PRELAUNCH-TEST-ONLY (never use after launch): ' answer </dev/tty
         [[ "$answer" == PRELAUNCH-TEST-ONLY ]] || { printf 'Cancelled.\n'; exit 0; }
     fi
@@ -112,20 +144,37 @@ if [[ "$mode" == execute ]]; then
     [[ "$answer" == "$database_name" ]] || { printf 'Cancelled.\n'; exit 0; }
     read -r -p 'Type STOPPED after stopping all relevant processes and queue workers: ' answer </dev/tty
     [[ "$answer" == STOPPED ]] || { printf 'Cancelled.\n'; exit 0; }
-    read -r -p 'Type DELETE-ALL-SHOPIFY to authorize this Shopify-only cleanup: ' answer </dev/tty
-    [[ "$answer" == DELETE-ALL-SHOPIFY ]] || { printf 'Cancelled.\n'; exit 0; }
+    if [[ "$mode" == rehearse ]]; then
+        read -r -p 'Type REHEARSE-ONLY to authorize deletion in the disposable copy: ' answer </dev/tty
+        [[ "$answer" == REHEARSE-ONLY ]] || { printf 'Cancelled.\n'; exit 0; }
+    elif [[ -n "$target_shop" ]]; then
+        read -r -p 'Type DELETE-SELECTED-SHOPIFY to authorize the selected merchant cleanup: ' answer </dev/tty
+        [[ "$answer" == DELETE-SELECTED-SHOPIFY ]] || { printf 'Cancelled.\n'; exit 0; }
+    else
+        read -r -p 'Type DELETE-ALL-SHOPIFY to authorize this Shopify-only cleanup: ' answer </dev/tty
+        [[ "$answer" == DELETE-ALL-SHOPIFY ]] || { printf 'Cancelled.\n'; exit 0; }
+    fi
+    if [[ "$purge_test_marketing_history" == 1 ]]; then
+        printf 'TEST ONLY: local 131049 history will be deleted, not archived. This does not clear Meta restrictions.\n'
+        read -r -p 'Type PURGE-TEST-MARKETING-HISTORY to confirm exclusively disposable test history: ' answer </dev/tty
+        [[ "$answer" == PURGE-TEST-MARKETING-HISTORY ]] || { printf 'Cancelled.\n'; exit 0; }
+    fi
 
     url_hostname="$(node -e 'const url = new URL(process.env.DATABASE_URL); if (!["postgres:", "postgresql:"].includes(url.protocol)) process.exit(2); process.stdout.write(url.hostname)')"
     if [[ "$prelaunch" == true ]]; then
-        read -r -p 'Type EXTERNAL-STATE-REVIEWED after reviewing Shopify subscriptions, scoped Redis jobs and R2 assets: ' answer </dev/tty
-        [[ "$answer" == EXTERNAL-STATE-REVIEWED ]] || { printf 'Cancelled.\n'; exit 0; }
+        if [[ "$mode" == execute ]]; then
+            read -r -p 'Type EXTERNAL-STATE-REVIEWED after reviewing Shopify subscriptions, scoped Redis jobs and R2 assets: ' answer </dev/tty
+            [[ "$answer" == EXTERNAL-STATE-REVIEWED ]] || { printf 'Cancelled.\n'; exit 0; }
+        fi
         # Preflight every merchant BEFORE any deletion; malformed inventories
         # and missing tables must not cause a partial production reset.
-        printf 'Running read-only prelaunch preview of ALL Shopify merchants...\n'
-        bash "$0" --prelaunch-preview || { printf 'Preview failed; no deletion performed.\n' >&2; exit 1; }
+        printf 'Running read-only prelaunch preview of selected Shopify merchants...\n'
+        require_safe=0
+        [[ "$mode" == execute || "$purge_test_marketing_history" == 1 ]] && require_safe=1
+        MODA_PRELAUNCH_REQUIRE_SAFE="$require_safe" bash "$0" "${preview_args[@]}" || { printf 'Preview failed or unresolved safety blockers remain; no deletion performed.\n' >&2; exit 1; }
         # Never back up a live database while writers are still active. Colima
         # or another Docker-compatible local engine is used ONLY for restoring
-        # a disposable copy without any network or published ports.
+        # a disposable copy with a randomly assigned loopback-only port.
         for required_command in pg_dump pg_restore docker shasum; do
             command -v "$required_command" >/dev/null 2>&1 || { printf 'Missing %s; refusing deletion.\n' "$required_command" >&2; exit 1; }
         done
@@ -150,12 +199,21 @@ if [[ "$mode" == execute ]]; then
         pg_major=$((pg_version / 10000))
         restore_image="pgvector/pgvector:pg${pg_major}"
         restore_container="moda-prelaunch-restore-$$"
-        printf 'Verifying FULL restore in disposable %s container (no network)...\n' "$restore_image"
-        docker run -d --rm --network none --name "$restore_container" \
-            -e POSTGRES_HOST_AUTH_METHOD=trust "$restore_image" >/dev/null
+        # Use a unique password and publish ONLY on IPv4 loopback so the same
+        # local Prisma CLI can perform a real deletion against the restored copy.
+        # No provider/Redis clients are invoked by the deletion CLI.
+        restore_password="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')"
+        restore_db=moda_reset_rehearsal_test
+        printf 'Restoring into disposable %s (password-protected loopback-only connection)...\n' "$restore_image"
+        docker run -d --rm --network bridge --publish 127.0.0.1::5432 --name "$restore_container" \
+            -e POSTGRES_PASSWORD="$restore_password" -e POSTGRES_DB="$restore_db" "$restore_image" >/dev/null
+        restore_endpoint="$(docker port "$restore_container" 5432/tcp)"
+        [[ "$restore_endpoint" =~ ^127\.0\.0\.1:([0-9]+)$ ]] || { printf 'Unexpected restore port binding; no deletion performed.\n' >&2; exit 1; }
+        restore_port="${BASH_REMATCH[1]}"
+        restore_url="postgresql://postgres:$restore_password@127.0.0.1:$restore_port/$restore_db"
         ready=false
-        for _ in $(seq 1 60); do
-            if docker exec "$restore_container" pg_isready -q -U postgres -d postgres; then
+        for _ in $(seq 1 120); do
+            if [[ "$(PGCONNECT_TIMEOUT=2 psql "$restore_url" -X -qAt -v ON_ERROR_STOP=1 -c 'SELECT current_database();' 2>/dev/null || true)" == "$restore_db" ]]; then
                 ready=true; break
             fi
             sleep 1
@@ -163,17 +221,57 @@ if [[ "$mode" == execute ]]; then
         [[ "$ready" == true ]] || { printf 'Restore PostgreSQL did not become ready. No deletion performed.\n' >&2; exit 1; }
         docker cp "$backup_path" "$restore_container:/tmp/prelaunch.dump" >/dev/null
         docker exec "$restore_container" pg_restore --exit-on-error --no-owner \
-            --no-acl -U postgres -d postgres /tmp/prelaunch.dump
+            --no-acl -U postgres -d "$restore_db" /tmp/prelaunch.dump
+        restored_shops="$(psql "$restore_url" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c '
+            SELECT "domain", "id" FROM commerce."Shop" WHERE "platform" = '\''SHOPIFY'\'' ORDER BY "domain", "id";
+        ')"
+        [[ "$restored_shops" == "$all_shops" ]] || { printf 'Restored Shopify inventory differs from preview; refusing deletion.\n' >&2; exit 1; }
+        restored_woo="$(psql "$restore_url" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c "SELECT \"id\", \"domain\" FROM commerce.\"Shop\" WHERE \"platform\" = 'WOOCOMMERCE' ORDER BY \"id\";")"
+        [[ "$restored_woo" == "$woo_before" ]] || { printf 'Restored WooCommerce inventory differs from preview.\n' >&2; exit 1; }
+        copy_only=0
+        [[ "$mode" == rehearse ]] && copy_only=1
+        while IFS='|' read -r rehearsal_domain rehearsal_id; do
+            [[ -n "$rehearsal_domain" && -n "$rehearsal_id" ]] || continue
+            printf 'Rehearsing exact merchant deletion in restored database: %s\n' "$rehearsal_domain"
+            # Flags are authorised ONLY for the disposable copy. The live
+            # execution still requires the existing interactive confirmations.
+            DATABASE_URL="$restore_url" NODE_ENV=development MODA_ENVIRONMENT='' \
+                DEPLOYMENT_ENVIRONMENT_NAME='' DEPLOYMENT_ENVIRONMENT='' RENDER_ENV='' \
+                MODA_PRELAUNCH_RESET_AUTHORIZATION='' MODA_PRELAUNCH_REHEARSAL=1 \
+                MODA_PRELAUNCH_REHEARSAL_ONLY="$copy_only" MODA_PRELAUNCH_REQUIRE_SAFE=0 \
+                npm run --silent admin:delete-merchant-data -- delete --shop "$rehearsal_id" \
+                  --confirm-shop "$rehearsal_domain" "${flags[@]}" \
+                  --external-assets-handled --confirm-immutable-prompt-purge \
+                  --confirm-immutable-audit-purge --confirm-immutable-consent-purge
+        done <<< "$shops"
+        remaining_copy="$(psql "$restore_url" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c 'SELECT "domain", "id" FROM commerce."Shop" WHERE "platform" = '\''SHOPIFY'\'' ORDER BY "domain", "id";')"
+        woo_after_copy="$(psql "$restore_url" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c "SELECT \"id\", \"domain\" FROM commerce.\"Shop\" WHERE \"platform\"='WOOCOMMERCE' ORDER BY \"id\";")"
+        [[ "$remaining_copy" == "$expected_remaining_shops" && "$woo_after_copy" == "$woo_before" ]] || { printf 'Rehearsal postconditions failed. No production deletion performed.\n' >&2; exit 1; }
         docker rm -f "$restore_container" >/dev/null
         restore_container=''
-        printf 'Verified actual disposable PostgreSQL restore; backup saved at %s\n' "$backup_path"
+        unset restore_url restore_password
+        shasum -a 256 -c "$backup_path.sha256"
+        printf 'Verified full restore AND actual Shopify deletion in disposable PostgreSQL; backup: %s\n' "$backup_path"
+        if [[ "$mode" == rehearse ]]; then
+            printf 'Rehearsal only: production database unchanged. No live deletion authorization was generated.\n'
+            exit 0
+        fi
+        # Record a private manifest only after every live-scope rehearsal
+        # passed the same safety checks and committed its deletion.
+        BACKUP_PATH="$backup_path" TARGET_SHOPS="$shops" PURGE_TEST_MARKETING_HISTORY="$purge_test_marketing_history" node --input-type=module -e '
+          import { writeRehearsalManifest } from "./scripts/prelaunch-reset-verification.mjs";
+          const shops = process.env.TARGET_SHOPS.split("\n").map(line => {
+            const [domain, id] = line.split("|"); return { id, domain };
+          });
+          await writeRehearsalManifest(process.env.BACKUP_PATH, shops, process.env.PURGE_TEST_MARKETING_HISTORY === "1");
+        '
         shops_now="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c '
             SELECT shop."domain", shop."id"
             FROM "commerce"."Shop" AS shop
             WHERE shop."platform" = '\''SHOPIFY'\''
             ORDER BY shop."domain", shop."id";
         ')"
-        [[ "$shops_now" == "$shops" ]] || { printf 'Shopify shop inventory changed since preview; no deletion performed.\n' >&2; exit 1; }
+        [[ "$shops_now" == "$all_shops" ]] || { printf 'Shopify shop inventory changed since preview; no deletion performed.\n' >&2; exit 1; }
         flags+=(--prelaunch-production-reset --confirm-database "$database_name" --backup-file "$backup_path")
     else
         case "$url_hostname" in
@@ -195,7 +293,11 @@ while IFS='|' read -r domain shop_id; do
     [[ -n "$domain" && -n "$shop_id" ]] || continue
     printf '\n------------------------------------------------------------\nShopify: %s\nShop ID: %s\n' "$domain" "$shop_id"
 
-    if ! preview="$(npm run --silent admin:delete-merchant-data -- status --shop "$domain" 2>&1)"; then
+    reset_check=0
+    [[ "$prelaunch" == true ]] && reset_check=1
+    status_args=(status --shop "$domain")
+    if [[ "$purge_test_marketing_history" == 1 ]]; then status_args+=(--purge-test-marketing-history); fi
+    if ! preview="$(MODA_PRELAUNCH_RESET_CHECK="$reset_check" npm run --silent admin:delete-merchant-data -- "${status_args[@]}" 2>&1)"; then
         printf '%s\nPreview failed for %s; skipped.\n' "$preview" "$domain" >&2
         failed_count=$((failed_count + 1))
         [[ "$prelaunch" == true && "$mode" == execute ]] && break
@@ -282,12 +384,12 @@ if [[ "$mode" == execute ]]; then
         exit 1
     fi
     if [[ "$prelaunch" == true ]]; then
-        remaining="$(psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -c \
-            "SELECT count(*) FROM \"commerce\".\"Shop\" WHERE \"platform\" = 'SHOPIFY';")"
-        printf 'Shopify merchants remaining in Moda DB: %s\n' "$remaining"
-        printf 'Backup: %s (sha256 in adjacent .sha256)\n' "$backup_path"
+        remaining="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c \
+            'SELECT "domain", "id" FROM commerce."Shop" WHERE "platform" = '\''SHOPIFY'\'' ORDER BY "domain", "id";')"
+        printf 'Shopify merchant identities remaining in Moda DB:\n%s\n' "$remaining"
+        printf 'Backup: %s (sha256 and rehearsal manifest adjacent)\n' "$backup_path"
         printf 'External Shopify/Meta subscriptions, Redis and R2 remain operator-owned follow-up checks.\n'
-        [[ "$remaining" == 0 ]] || exit 1
+        [[ "$remaining" == "$expected_remaining_shops" ]] || exit 1
     fi
 fi
 (( failed_count == 0 && skipped_count == 0 ))

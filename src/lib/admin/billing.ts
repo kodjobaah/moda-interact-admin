@@ -154,45 +154,52 @@ function decimalValue(value: Prisma.Decimal | null | undefined): string {
 
 export async function getBillingOverview(): Promise<BillingOverview> {
   await requirePlatformAdminRead();
-  const [free, paid, unmapped, syncError, paidUsage, reportStateCounts, creditUsage] =
-    await Promise.all([
-      prisma.shop.count({
-        where: {
-          subscription: {
-            is: { plan: { is: { kind: BillingPlanKind.FREE } } },
-          },
+  const [
+    free,
+    paid,
+    unmapped,
+    syncError,
+    paidUsage,
+    reportStateCounts,
+    creditUsage,
+  ] = await Promise.all([
+    prisma.shop.count({
+      where: {
+        subscription: {
+          is: { plan: { is: { kind: BillingPlanKind.FREE } } },
         },
-      }),
-      prisma.shop.count({
-        where: {
-          subscription: {
-            is: { plan: { is: { kind: BillingPlanKind.PAID_METERED } } },
-          },
+      },
+    }),
+    prisma.shop.count({
+      where: {
+        subscription: {
+          is: { plan: { is: { kind: BillingPlanKind.PAID_METERED } } },
         },
-      }),
-      prisma.subscription.count({ where: { status: "UNMAPPED" } }),
-      prisma.subscription.count({ where: { status: "SYNC_ERROR" } }),
-      prisma.usageEvent.aggregate({
-        where: {
-          metric: UsageMetric.RECOVERY_CONVERSATION,
-          provider: "SHOPIFY",
-          shopifyReportState: ShopifyReportState.REPORTED,
-        },
-        _sum: { quantity: true },
-      }),
-      Promise.all(
-        REPORT_STATES.map(
-          async (state) =>
-            [
-              state,
-              await prisma.usageEvent.count({
-                where: { provider: "SHOPIFY", shopifyReportState: state },
-              }),
-            ] as const,
-        ),
+      },
+    }),
+    prisma.subscription.count({ where: { status: "UNMAPPED" } }),
+    prisma.subscription.count({ where: { status: "SYNC_ERROR" } }),
+    prisma.usageEvent.aggregate({
+      where: {
+        metric: UsageMetric.RECOVERY_CONVERSATION,
+        provider: "SHOPIFY",
+        shopifyReportState: ShopifyReportState.REPORTED,
+      },
+      _sum: { quantity: true },
+    }),
+    Promise.all(
+      REPORT_STATES.map(
+        async (state) =>
+          [
+            state,
+            await prisma.usageEvent.count({
+              where: { provider: "SHOPIFY", shopifyReportState: state },
+            }),
+          ] as const,
       ),
-      readCreditUsageTotals(prisma),
-    ]);
+    ),
+    readCreditUsageTotals(prisma),
+  ]);
 
   return {
     creditUsage,
@@ -323,15 +330,53 @@ export async function getTenantBilling(
       planId: true,
       billingPeriodId: true,
       providerCoverageEndAt: true,
-      shop: { select: {
-        id: true, platform: true,
-        entitlementCounters: { where: { counter: { in: [EntitlementCounter.LIFETIME_FREE_RECOVERY_CREDITS, EntitlementCounter.PURCHASED_RECOVERY_CREDITS] } },
-          select: { shopId: true, counter: true, grantedQuantity: true, committedQuantity: true, reservedQuantity: true, refundingQuantity: true } },
-        merchantPromotionSelection: { select: { shopId: true, promotionalCreditGrant: { select: {
-          shopId: true, quantity: true, committedQuantity: true, reservedQuantity: true,
-          campaign: { select: { scope: true, targetPlanId: true, targetShopId: true, status: true, startsAt: true, expiresAt: true } },
-        } } } },
-      } },
+      shop: {
+        select: {
+          id: true,
+          platform: true,
+          entitlementCounters: {
+            where: {
+              counter: {
+                in: [
+                  EntitlementCounter.LIFETIME_FREE_RECOVERY_CREDITS,
+                  EntitlementCounter.PURCHASED_RECOVERY_CREDITS,
+                ],
+              },
+            },
+            select: {
+              shopId: true,
+              counter: true,
+              grantedQuantity: true,
+              committedQuantity: true,
+              reservedQuantity: true,
+              refundingQuantity: true,
+            },
+          },
+          merchantPromotionSelection: {
+            select: {
+              shopId: true,
+              promotionalCreditGrant: {
+                select: {
+                  shopId: true,
+                  quantity: true,
+                  committedQuantity: true,
+                  reservedQuantity: true,
+                  campaign: {
+                    select: {
+                      scope: true,
+                      targetPlanId: true,
+                      targetShopId: true,
+                      status: true,
+                      startsAt: true,
+                      expiresAt: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       observedShopifyPlanHandle: true,
       status: true,
       currentPeriodStart: true,
@@ -354,13 +399,30 @@ export async function getTenantBilling(
       },
       pendingPlan: { select: { name: true } },
       billingPeriod: {
-        select: { id: true, periodStart: true, periodEnd: true, status: true,
-          shopId: true, subscriptionId: true, planId: true, shopifyPlanHandleSnapshot: true, planKindSnapshot: true,
+        select: {
+          id: true,
+          periodStart: true,
+          periodEnd: true,
+          status: true,
+          shopId: true,
+          subscriptionId: true,
+          planId: true,
+          shopifyPlanHandleSnapshot: true,
+          planKindSnapshot: true,
           includedRecoveryCreditsGranted: true,
-          entitlementCounters: { where: { counter: "INCLUDED_RECOVERY_CREDITS" }, select: {
-            shopId: true, billingPeriodId: true, counter: true, grantedQuantity: true,
-            committedQuantity: true, reservedQuantity: true, forfeitedQuantity: true, currentAllowanceQuantity: true,
-          } },
+          entitlementCounters: {
+            where: { counter: "INCLUDED_RECOVERY_CREDITS" },
+            select: {
+              shopId: true,
+              billingPeriodId: true,
+              counter: true,
+              grantedQuantity: true,
+              committedQuantity: true,
+              reservedQuantity: true,
+              forfeitedQuantity: true,
+              currentAllowanceQuantity: true,
+            },
+          },
         },
       },
     },

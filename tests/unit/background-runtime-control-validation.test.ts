@@ -259,12 +259,29 @@ test("validates configurable delivery retry values without affecting credit comp
 });
 
 test("delivery retry guidance distinguishes current runtime policy from deployment opt-in", () => {
-  const maximum = ALL_RUNTIME_FIELDS.find(field => field.key === "recoveryDeliveryMaxRetries");
+  const maximum = ALL_RUNTIME_FIELDS.find(
+    (field) => field.key === "recoveryDeliveryMaxRetries",
+  );
   assert.equal(maximum?.defaultValue, 3);
-  assert.match(maximum!.guidance, /Zero prevents new automatic retry dispatches, not credit compensation/);
+  assert.match(
+    maximum!.guidance,
+    /Zero prevents new automatic retry dispatches, not credit compensation/,
+  );
   assert.match(componentSource, /MODA_RECOVERY_DELIVERY_RETRY_ENABLED=1/);
-  assert.match(componentSource, /initial outreach and scheduled automated follow-ups/);
-  assert.match(componentSource, /reducing a delay never shortens an existing persisted cooldown/);
-  assert.match(componentSource, /60 seconds after the previous sweep completes/);
-  assert.doesNotMatch(componentSource, /automatic resend execution is not enabled yet/);
+  assert.match(
+    componentSource,
+    /initial outreach and scheduled automated follow-ups/,
+  );
+  assert.match(
+    componentSource,
+    /reducing a delay never shortens an existing persisted cooldown/,
+  );
+  assert.match(
+    componentSource,
+    /60 seconds after the previous sweep completes/,
+  );
+  assert.doesNotMatch(
+    componentSource,
+    /automatic resend execution is not enabled yet/,
+  );
 });

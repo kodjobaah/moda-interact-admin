@@ -88,7 +88,9 @@ export default async function Home({ searchParams }: PageProps) {
   const messagePage = positiveInt(rawParams.messagePage);
   const rawDrawerTab = firstParam(rawParams.drawerTab);
   const drawerTab: DrawerTab =
-    rawDrawerTab === "cart" || rawDrawerTab === "lifecycle" || rawDrawerTab === "delivery"
+    rawDrawerTab === "cart" ||
+    rawDrawerTab === "lifecycle" ||
+    rawDrawerTab === "delivery"
       ? rawDrawerTab
       : "conversation";
   const saved = firstParam(rawParams.saved) === "1";
@@ -198,9 +200,13 @@ export default async function Home({ searchParams }: PageProps) {
         })
       : null;
 
-  const delivery = recovery && drawerTab === "delivery"
-    ? await readAdminRecoveryDelivery({ shopId: recovery.shopId, recoveryId: recovery.id })
-    : null;
+  const delivery =
+    recovery && drawerTab === "delivery"
+      ? await readAdminRecoveryDelivery({
+          shopId: recovery.shopId,
+          recoveryId: recovery.id,
+        })
+      : null;
 
   const returnTo = withParamUpdates("/", params, {
     saved: null,
@@ -298,7 +304,12 @@ export default async function Home({ searchParams }: PageProps) {
       </div>
 
       {recovery ? (
-        <RecoveryDrawer recovery={recovery} tab={drawerTab} params={params} delivery={delivery} />
+        <RecoveryDrawer
+          recovery={recovery}
+          tab={drawerTab}
+          params={params}
+          delivery={delivery}
+        />
       ) : null}
     </AdminShell>
   );

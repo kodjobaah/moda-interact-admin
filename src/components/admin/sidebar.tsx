@@ -192,7 +192,9 @@ export function Sidebar({
               </Link>
               <Link
                 href="/system-controls/recovery-retry-resolutions"
-                aria-current={active === "recovery-retry-resolutions" ? "page" : undefined}
+                aria-current={
+                  active === "recovery-retry-resolutions" ? "page" : undefined
+                }
                 className={`${base} !rounded-md px-3 py-2 text-sm ${active === "recovery-retry-resolutions" ? selected : idle}`}
               >
                 {adminI18n.t("nav.recoveryRetryResolutions")}

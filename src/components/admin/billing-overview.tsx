@@ -46,44 +46,44 @@ export function BillingOverviewCards({
 }) {
   return (
     <>
-    <section
-      className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      aria-label={adminI18n.t("billing.overview")}
-    >
-      <Metric
-        label={adminI18n.t("billing.freeTenants")}
-        value={adminI18n.formatNumber(overview.planDistribution.free)}
-      />
-      <Metric
-        label={adminI18n.t("billing.paidTenants")}
-        value={adminI18n.formatNumber(overview.planDistribution.paid)}
-      />
-      <Metric
-        label={adminI18n.t("billing.freeExhausted")}
-        value={
-          overview.freeExhausted === null
-            ? adminI18n.t("empty.unavailable")
-            : adminI18n.formatNumber(overview.freeExhausted)
-        }
-      />
-      <Metric
-        label={adminI18n.t("billing.paidRecoveryUsage")}
-        value={adminI18n.formatNumber(Number(overview.paidRecoveryUsage))}
-      />
-      <Metric
-        label={adminI18n.t("billing.unmappedSubscriptions")}
-        value={adminI18n.formatNumber(overview.planDistribution.unmapped)}
-        href="/billing?view=unmapped"
-        actionLabel="Review and resolve"
-      />
-      <Metric
-        label={adminI18n.t("billing.syncErrors")}
-        value={adminI18n.formatNumber(overview.planDistribution.syncError)}
-        href="/billing?view=sync-errors"
-        actionLabel="Review and reconcile"
-      />
-    </section>
-    <CreditUsageSummary usage={overview.creditUsage} />
+      <section
+        className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        aria-label={adminI18n.t("billing.overview")}
+      >
+        <Metric
+          label={adminI18n.t("billing.freeTenants")}
+          value={adminI18n.formatNumber(overview.planDistribution.free)}
+        />
+        <Metric
+          label={adminI18n.t("billing.paidTenants")}
+          value={adminI18n.formatNumber(overview.planDistribution.paid)}
+        />
+        <Metric
+          label={adminI18n.t("billing.freeExhausted")}
+          value={
+            overview.freeExhausted === null
+              ? adminI18n.t("empty.unavailable")
+              : adminI18n.formatNumber(overview.freeExhausted)
+          }
+        />
+        <Metric
+          label={adminI18n.t("billing.paidRecoveryUsage")}
+          value={adminI18n.formatNumber(Number(overview.paidRecoveryUsage))}
+        />
+        <Metric
+          label={adminI18n.t("billing.unmappedSubscriptions")}
+          value={adminI18n.formatNumber(overview.planDistribution.unmapped)}
+          href="/billing?view=unmapped"
+          actionLabel="Review and resolve"
+        />
+        <Metric
+          label={adminI18n.t("billing.syncErrors")}
+          value={adminI18n.formatNumber(overview.planDistribution.syncError)}
+          href="/billing?view=sync-errors"
+          actionLabel="Review and reconcile"
+        />
+      </section>
+      <CreditUsageSummary usage={overview.creditUsage} />
     </>
   );
 }
