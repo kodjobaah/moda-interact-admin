@@ -14,7 +14,7 @@ import type { useQueueJobs } from "./use-queue-jobs";
 import type { useResizableDrawer } from "./use-resizable-drawer";
 
 type QueueDetailDrawerProps = {
-  canRemoveFailedJobs: boolean;
+  canRemoveJobs: boolean;
   snapshot: QueueMonitorSnapshot;
   selectedQueueName: string;
   queueJobsState: ReturnType<typeof useQueueJobs>;
@@ -62,7 +62,7 @@ function BreadcrumbButton({
 }
 
 export function QueueDetailDrawer({
-  canRemoveFailedJobs,
+  canRemoveJobs,
   snapshot,
   selectedQueueName,
   queueJobsState,
@@ -330,7 +330,7 @@ export function QueueDetailDrawer({
         <QueueJobDetail
           state={jobDetailState}
           showAllJobs={queueJobsState.showAllJobs}
-          canRemoveFailedJobs={canRemoveFailedJobs}
+          canRemoveJobs={canRemoveJobs}
           onRemoved={() => {
             jobDetailState.clearSelection();
             queueJobsState.refreshJobs();

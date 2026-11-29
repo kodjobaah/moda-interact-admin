@@ -9,14 +9,14 @@ type Props = {
   onRemoved(): void;
 };
 
-/** Deletion is limited to a single failed job; server rechecks identity, state and admin role. */
-export function RemoveFailedJob({ job, onRemoved }: Props) {
+/** Deletion is limited to a single non-active job; server rechecks identity, state and admin role. */
+export function RemoveQueueJob({ job, onRemoved }: Props) {
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    if (job.status !== "failed" || confirmation !== job.id || pending) return;
+    if (job.status === "active" || confirmation !== job.id || pending) return;
     setPending(true);
     setError(null);
     try {
@@ -36,15 +36,15 @@ export function RemoveFailedJob({ job, onRemoved }: Props) {
         setError(
           adminI18n.t(
             response.status === 409 || response.status === 404
-              ? "queue.removeFailedJobConflict"
-              : "queue.removeFailedJobError",
+              ? "queue.removeQueueJobConflict"
+              : "queue.removeQueueJobError",
           ),
         );
         return;
       }
       onRemoved();
     } catch {
-      setError(adminI18n.t("queue.removeFailedJobError"));
+      setError(adminI18n.t("queue.removeQueueJobError"));
     } finally {
       setPending(false);
     }
@@ -53,13 +53,13 @@ export function RemoveFailedJob({ job, onRemoved }: Props) {
   return (
     <section
       className="mt-5 border-t border-gray-200 pt-5"
-      aria-label={adminI18n.t("queue.removeFailedJob")}
+      aria-label={adminI18n.t("queue.removeQueueJob")}
     >
       <h5 className="text-sm font-semibold text-red-800">
-        {adminI18n.t("queue.removeFailedJob")}
+        {adminI18n.t("queue.removeQueueJob")}
       </h5>
       <p className="mt-1 text-xs text-gray-600">
-        {adminI18n.t("queue.removeFailedJobHint")}
+        {adminI18n.t("queue.removeQueueJobHint")}
       </p>
       <label
         className="mt-3 block text-xs font-medium text-gray-700"
@@ -78,12 +78,12 @@ export function RemoveFailedJob({ job, onRemoved }: Props) {
       <button
         type="button"
         className="mt-3 rounded-md bg-red-700 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={job.status !== "failed" || pending || confirmation !== job.id}
+        disabled={job.status === "active" || pending || confirmation !== job.id}
         onClick={() => void submit()}
       >
         {pending
           ? adminI18n.t("queue.removingJob")
-          : adminI18n.t("queue.removeFailedJob")}
+          : adminI18n.t("queue.removeQueueJob")}
       </button>
       {error ? (
         <p role="alert" className="mt-2 text-sm text-red-700">

@@ -233,3 +233,25 @@ test("generic detail API authorizes first and exposes safe errors", async () => 
   assert.match(routeSource, /Cache-Control.*no-store/);
   assert.doesNotMatch(routeSource, /REDIS_URL|connectionString|process\.env/);
 });
+
+test("reads completed and prioritized details only in their current states", async () => {
+  const { readQueueJobDetail } = await importQueueMonitor();
+  for (const status of ["completed", "prioritized"]) {
+    const job = {
+      id: `job-${status}`,
+      name: "evaluate-pending-recovery",
+      attemptsMade: 0,
+      timestamp: 1710000000000,
+      data: { shopId: "shop-1" },
+    };
+    const detail = await readQueueJobDetail({
+      redisUrl: `redis://${status}-detail.test.invalid`,
+      queueName: "pending-recovery-candidates",
+      status,
+      jobId: job.id,
+      queueFactory: queueFactory(job, status),
+    });
+    assert.equal(detail.status, status);
+    assert.equal(detail.id, job.id);
+  }
+});

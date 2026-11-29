@@ -17,11 +17,7 @@ import {
   type QueueJobsSelectionInvalidationReason,
 } from "./queue-monitor/use-queue-jobs";
 
-export function QueueMonitor({
-  canRemoveFailedJobs,
-}: {
-  canRemoveFailedJobs: boolean;
-}) {
+export function QueueMonitor({ canRemoveJobs }: { canRemoveJobs: boolean }) {
   const [selectedQueueName, setSelectedQueueName] = useState<string | null>(
     null,
   );
@@ -139,7 +135,7 @@ export function QueueMonitor({
             />
             {selectedQueueName ? (
               <QueueDetailDrawer
-                canRemoveFailedJobs={canRemoveFailedJobs}
+                canRemoveJobs={canRemoveJobs}
                 snapshot={snapshot}
                 selectedQueueName={selectedQueueName}
                 queueJobsState={queueJobsState}

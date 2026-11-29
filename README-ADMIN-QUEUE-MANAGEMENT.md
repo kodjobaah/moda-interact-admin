@@ -5,24 +5,20 @@ queue with zero workers is not evidence of a deployment failure: a worker may be
 in another process or not yet deployed. The inventory is intentionally an explicit
 allowlist; it does not scan shared Redis keys or discover arbitrary queues.
 
-## Remove one terminally failed job
+## Remove one queue job
 
 1. Open **Platform Queues** and select the appropriate queue.
-2. Open the **Failed** job list and select the exact job.
+2. Select a Failed, Waiting, Delayed, Prioritized or Completed job.
 3. As a non-bypassed **SUPER_ADMIN**, enter the exact job ID in the confirmation field.
-4. Select **Remove failed job**. The server rechecks queue name, job name, ID,
-   the failed state, and removes only that job; other job states are refused.
-5. Verify the failed count and list after refresh. Logs record the admin and a
+4. Select **Remove queue job**. The server checks queue name, job name, ID,
+   and current state. Active, locked, repeat and parent-linked jobs are refused.
+5. Verify the counts and list after refresh. Logs record the admin and a
    hash of the deleted job identity without logging its payload or Redis URL.
 
-Removing a BullMQ failed job **does not** undo WhatsApp provider sends, billing
-operations, committed ledger effects, R2 objects, Shopify state, or database
-records. It also does not remove other jobs or orphaned Redis index keys. Confirm
-that the job is historical and not needed for reconciliation before removal.
-
-This feature deliberately does not provide queue drain, retry, remove waiting,
-remove active, delete by shop, or Redis-wide deletion. Those require separately
-reviewed lifecycle-aware operations. Admin mutation requires authenticated
+Removal does not undo provider sends, billing, database records, or Redis
+indexes. Pending work may be lost or recreated by upstream events. Removal
+never cascades to child jobs. Queue drain, forced active-job deletion and
+Redis-wide deletion remain unsupported. Admin mutation requires authenticated
 SUPER_ADMIN and a same-origin POST; developer auth bypass is refused.
 
 ## Verification

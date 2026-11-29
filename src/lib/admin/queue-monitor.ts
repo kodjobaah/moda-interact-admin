@@ -128,7 +128,8 @@ export type QueueJobDetail = {
   data: unknown;
 };
 
-export type QueueJobStatus = "failed" | "active" | "waiting" | "delayed";
+export type QueueJobStatus =
+  "failed" | "active" | "waiting" | "delayed" | "completed" | "prioritized";
 export type QueueJobDirection = "asc" | "desc";
 
 export type QueueJobSummary = {
@@ -736,7 +737,13 @@ function parseFailedJobDirection(
 
 function parseQueueJobStatus(value: string | undefined): QueueJobStatus {
   if (value === undefined || value === "failed") return "failed";
-  if (value === "active" || value === "waiting" || value === "delayed")
+  if (
+    value === "active" ||
+    value === "waiting" ||
+    value === "delayed" ||
+    value === "completed" ||
+    value === "prioritized"
+  )
     return value;
   throw new InvalidQueueJobQueryError();
 }
@@ -782,7 +789,7 @@ function parseQueueJobPositiveInteger(
 }
 
 function queueJobEventAt(job: QueueJob, status: QueueJobStatus) {
-  if (status === "failed") {
+  if (status === "failed" || status === "completed") {
     return (
       normalizeTimestamp(job.finishedOn) ??
       normalizeTimestamp(job.processedOn) ??
@@ -983,7 +990,13 @@ export async function readQueueJobSnapshot(
     await withTimeout(queue.waitUntilReady());
 
     const otherStatuses = (
-      ["failed", "active", "waiting", "delayed"] as QueueJobStatus[]
+      [
+        "failed",
+        "active",
+        "waiting",
+        "delayed",
+        "prioritized",
+      ] as QueueJobStatus[]
     ).filter((candidate) => candidate !== status);
     const [selectedScan, ...facetScans] = await withTimeout(
       Promise.all([

@@ -108,6 +108,12 @@ export function QueueJobsTable({
                   }
                 >
                   <option value="failed">{adminStatusLabel("failed")}</option>
+                  <option value="prioritized">
+                    {adminStatusLabel("prioritized")}
+                  </option>
+                  <option value="completed">
+                    {adminStatusLabel("completed")}
+                  </option>
                   <option value="active">{adminStatusLabel("active")}</option>
                   <option value="waiting">{adminStatusLabel("waiting")}</option>
                   <option value="delayed">{adminStatusLabel("delayed")}</option>
@@ -174,13 +180,15 @@ export function QueueJobsTable({
                       {adminI18n.t("queue.jobName")}
                     </th>
                     <th className="px-4 py-3 font-medium" scope="col">
-                      {queueJobStatus === "failed"
-                        ? adminI18n.t("queue.failedAt")
-                        : queueJobStatus === "active"
-                          ? adminI18n.t("queue.startedProcessedAt")
-                          : queueJobStatus === "waiting"
-                            ? adminI18n.t("queue.queuedAt")
-                            : adminI18n.t("queue.scheduledAt")}
+                      {queueJobStatus === "completed"
+                        ? adminI18n.t("queue.finishedAt")
+                        : queueJobStatus === "failed"
+                          ? adminI18n.t("queue.failedAt")
+                          : queueJobStatus === "active"
+                            ? adminI18n.t("queue.startedProcessedAt")
+                            : queueJobStatus === "delayed"
+                              ? adminI18n.t("queue.scheduledAt")
+                              : adminI18n.t("queue.queuedAt")}
                     </th>
                     <th
                       className="px-4 py-3 text-right font-medium"

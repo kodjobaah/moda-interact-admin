@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const { removeFailedQueueJob, QueueJobRemovalError } =
+const { removeQueueJob, QueueJobRemovalError } =
   await import("../../src/lib/admin/queue-job-removal.ts");
 const input = {
   queueName: "pending-recovery-candidates",
@@ -19,9 +19,6 @@ function fixture(state = "failed", override = {}) {
       calls.push("state");
       return state;
     },
-    remove: async () => {
-      calls.push("remove");
-    },
     ...override,
   };
   const queueFactory = () => ({
@@ -31,6 +28,12 @@ function fixture(state = "failed", override = {}) {
     getJob: async () => {
       calls.push("getJob");
       return job;
+    },
+    remove: async (id, options) => {
+      assert.equal(id, input.jobId);
+      assert.deepEqual(options, { removeChildren: false });
+      calls.push("remove");
+      return 1;
     },
     close: async () => {
       calls.push("close");
@@ -48,17 +51,25 @@ function rejected(code) {
     error instanceof QueueJobRemovalError && error.code === code;
 }
 
-test("only the exact verified failed job is removed and reader is closed", async () => {
+test("only the exact verified job is removed and reader is closed", async () => {
   const f = fixture();
-  await removeFailedQueueJob(input, options(f));
+  await removeQueueJob(input, options(f));
   assert.deepEqual(f.calls, ["ready", "getJob", "state", "remove", "close"]);
 });
 
-test("waiting, delayed and active jobs are never removed", async () => {
-  for (const state of ["waiting", "delayed", "active", "completed"]) {
+test("waiting, delayed, completed and prioritized jobs can be removed", async () => {
+  for (const state of ["waiting", "delayed", "completed", "prioritized"]) {
+    const f = fixture(state);
+    await removeQueueJob(input, options(f));
+    assert.deepEqual(f.calls, ["ready", "getJob", "state", "remove", "close"]);
+  }
+});
+
+test("active, unknown and dependency-waiting jobs are not removed", async () => {
+  for (const state of ["active", "unknown", "waiting-children"]) {
     const f = fixture(state);
     await assert.rejects(
-      removeFailedQueueJob(input, options(f)),
+      removeQueueJob(input, options(f)),
       rejected("conflict"),
     );
     assert.equal(f.calls.includes("remove"), false);
@@ -69,15 +80,15 @@ test("waiting, delayed and active jobs are never removed", async () => {
 test("unknown queue and names are rejected before opening Redis", async () => {
   const f = fixture();
   await assert.rejects(
-    removeFailedQueueJob({ ...input, queueName: "not-a-queue" }, options(f)),
+    removeQueueJob({ ...input, queueName: "not-a-queue" }, options(f)),
     rejected("invalid"),
   );
   await assert.rejects(
-    removeFailedQueueJob({ ...input, jobName: "unregistered-job" }, options(f)),
+    removeQueueJob({ ...input, jobName: "unregistered-job" }, options(f)),
     rejected("invalid"),
   );
   await assert.rejects(
-    removeFailedQueueJob({ ...input, jobId: "" }, options(f)),
+    removeQueueJob({ ...input, jobId: "" }, options(f)),
     rejected("invalid"),
   );
   assert.deepEqual(f.calls, []);
@@ -93,7 +104,7 @@ test("identity mismatch, repeat and parent-linked jobs are not removed", async (
   ]) {
     const f = fixture("failed", job);
     await assert.rejects(
-      removeFailedQueueJob(input, options(f)),
+      removeQueueJob(input, options(f)),
       rejected("conflict"),
     );
     assert.equal(f.calls.includes("remove"), false);
@@ -101,11 +112,10 @@ test("identity mismatch, repeat and parent-linked jobs are not removed", async (
 });
 
 test("removal races or missing jobs fail closed", async () => {
-  const f = fixture("failed", { remove: async () => false });
-  await assert.rejects(
-    removeFailedQueueJob(input, options(f)),
-    rejected("conflict"),
-  );
+  const f = fixture("delayed");
+  const factory = f.queueFactory;
+  f.queueFactory = () => ({ ...factory(), remove: async () => 0 });
+  await assert.rejects(removeQueueJob(input, options(f)), rejected("conflict"));
   const missing = fixture();
   missing.queueFactory = () => ({
     waitUntilReady: async () => {},
@@ -113,7 +123,7 @@ test("removal races or missing jobs fail closed", async () => {
     close: async () => {},
   });
   await assert.rejects(
-    removeFailedQueueJob(input, options(missing)),
+    removeQueueJob(input, options(missing)),
     rejected("not_found"),
   );
 });
@@ -129,15 +139,15 @@ test("the removal endpoint authorizes mutation, denies development bypass and ch
   assert.match(route, /await requirePlatformAdminMutation\(\)/);
   assert.match(
     route,
-    /principal\.role !== 'SUPER_ADMIN' \|\| principal\.developmentBypass/,
+    /principal\.role !== "SUPER_ADMIN" \|\| principal\.developmentBypass/,
   );
   assert.match(route, /!sameOrigin\(request\)/);
   assert.ok(
     route.indexOf("await requirePlatformAdminMutation()") <
-      route.indexOf("await removeFailedQueueJob(input)"),
+      route.indexOf("await removeQueueJob(input)"),
   );
   assert.match(route, /confirmJobId/);
-  assert.match(route, /logAdminSecurityEvent\('admin\.queue_job\.removed'/);
+  assert.match(route, /logAdminSecurityEvent\("admin\.queue_job\.removed"/);
 });
 
 test("WooCommerce queues attribute their documented shopId rather than showing an orphan", async () => {

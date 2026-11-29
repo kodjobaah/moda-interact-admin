@@ -1,4 +1,5 @@
-export type QueueJobStatus = "failed" | "active" | "waiting" | "delayed";
+export type QueueJobStatus =
+  "failed" | "active" | "waiting" | "delayed" | "completed" | "prioritized";
 export type QueueJobShop = "*" | "__orphan__" | "__unresolved__" | string;
 export type QueueJobDirection = "asc" | "desc";
 export type QueueJobAttribution =

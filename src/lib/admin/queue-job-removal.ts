@@ -22,7 +22,6 @@ type RemovableJob = {
   id?: string;
   name: string;
   getState(): Promise<string>;
-  remove(): Promise<boolean | void>;
   opts?: unknown;
   repeatJobKey?: string;
   parentKey?: string;
@@ -31,6 +30,7 @@ type RemovableJob = {
 type JobQueue = {
   waitUntilReady(): Promise<unknown>;
   getJob(jobId: string): Promise<RemovableJob | undefined>;
+  remove(jobId: string, options: { removeChildren: boolean }): Promise<number>;
   close(): Promise<unknown>;
 };
 
@@ -56,8 +56,8 @@ async function bounded<T>(task: Promise<T>): Promise<T> {
   }
 }
 
-/** Removes one terminally failed job; never acts on waiting/delayed/active jobs or their dependencies. */
-export async function removeFailedQueueJob(
+/** Removes one standalone, non-active job without cascading to children. */
+export async function removeQueueJob(
   input: { queueName: string; jobId: string; jobName: string },
   options: RemovalOptions = {},
 ): Promise<void> {
@@ -103,11 +103,19 @@ export async function removeFailedQueueJob(
     ) {
       throw new QueueJobRemovalError("conflict");
     }
-    // A failed job is terminal; a concurrent retry or state change must not be treated as a failed record.
-    if ((await bounded(job.getState())) !== "failed")
+    const state = await bounded(job.getState());
+    if (
+      !["failed", "waiting", "delayed", "completed", "prioritized"].includes(
+        state,
+      )
+    ) {
       throw new QueueJobRemovalError("conflict");
-    const removed = await bounded(job.remove());
-    if (removed === false) throw new QueueJobRemovalError("conflict");
+    }
+    // BullMQ atomically refuses removal if a worker acquires the job lock.
+    const removed = await bounded(
+      queue.remove(input.jobId, { removeChildren: false }),
+    );
+    if (removed !== 1) throw new QueueJobRemovalError("conflict");
   } catch (error) {
     if (error instanceof QueueJobRemovalError) throw error;
     throw new QueueJobRemovalError("unavailable", { cause: error });

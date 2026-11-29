@@ -19,7 +19,7 @@ export default async function PlatformQueuesPage() {
             </p>
           </div>
           <QueueMonitor
-            canRemoveFailedJobs={
+            canRemoveJobs={
               principal.role === "SUPER_ADMIN" && !principal.developmentBypass
             }
           />

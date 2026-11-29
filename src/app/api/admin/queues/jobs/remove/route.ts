@@ -10,7 +10,7 @@ import { resolveDeploymentEnvironmentName } from "@/lib/auth/environment";
 import { logAdminSecurityEvent } from "@/lib/auth/audit";
 import {
   QueueJobRemovalError,
-  removeFailedQueueJob,
+  removeQueueJob,
 } from "@/lib/admin/queue-job-removal";
 
 export const dynamic = "force-dynamic";
@@ -94,11 +94,11 @@ export async function POST(request: Request) {
     .update(`${input.queueName}\u0000${input.jobId}`)
     .digest("hex");
   try {
-    await removeFailedQueueJob(input);
+    await removeQueueJob(input);
     logAdminSecurityEvent("admin.queue_job.removed", {
       adminId: principal.id,
       role: principal.role,
-      action: "remove-failed-job",
+      action: "remove-queue-job",
       resourceType: "bullmq-job",
       resourceId,
       outcome: "succeeded",
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     logAdminSecurityEvent("admin.queue_job.removal_denied", {
       adminId: principal.id,
       role: principal.role,
-      action: "remove-failed-job",
+      action: "remove-queue-job",
       resourceType: "bullmq-job",
       resourceId,
       outcome: "failed",

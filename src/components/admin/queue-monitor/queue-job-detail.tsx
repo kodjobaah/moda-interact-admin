@@ -4,13 +4,13 @@ import { useState } from "react";
 import { adminI18n, adminStatusLabel } from "@/i18n";
 
 import { formatQueueJobShop } from "./queue-job-shop";
-import { RemoveFailedJob } from "./remove-failed-job";
+import { RemoveQueueJob } from "./remove-queue-job";
 import type { useQueueJobDetail } from "./use-queue-job-detail";
 
 type QueueJobDetailProps = {
   state: ReturnType<typeof useQueueJobDetail>;
   showAllJobs: boolean;
-  canRemoveFailedJobs: boolean;
+  canRemoveJobs: boolean;
   onRemoved(): void;
 };
 
@@ -58,7 +58,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 export function QueueJobDetail({
   state,
   showAllJobs,
-  canRemoveFailedJobs,
+  canRemoveJobs,
   onRemoved,
 }: QueueJobDetailProps) {
   const {
@@ -209,8 +209,8 @@ export function QueueJobDetail({
               {formatJobData(jobDetail.data)}
             </pre>
           </div>
-          {canRemoveFailedJobs && jobDetail.status === "failed" ? (
-            <RemoveFailedJob
+          {canRemoveJobs && jobDetail.status !== "active" ? (
+            <RemoveQueueJob
               key={jobDetail.id}
               job={jobDetail}
               onRemoved={onRemoved}
