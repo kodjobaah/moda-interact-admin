@@ -63,6 +63,7 @@ export class RecoveryDeliveryIntegrityError extends Error {
  * No writes, Redis, cross-merchant recipient lookup or provider calls. */
 export async function readOwnedRecoveryDelivery(tx: Prisma.TransactionClient, input: {
   shopId: string; platform: "SHOPIFY" | "WOOCOMMERCE"; owner: DeliveryOwner; now: Date;
+  includeReceipts?: boolean;
 }) {
   const { owner, shopId, platform, now } = input;
   const conversation = owner.conversation;
@@ -121,7 +122,7 @@ export async function readOwnedRecoveryDelivery(tx: Prisma.TransactionClient, in
   });
   const receiptKey = (row: typeof identities[number]) => JSON.stringify([row.providerAccountId, row.providerPhoneNumberId, row.providerMessageId]);
   const expected = new Set(identities.map(receiptKey));
-  const receipts = identities.length ? await tx.conversationDeliveryStatusReceipt.findMany({
+  const receipts = input.includeReceipts !== false && identities.length ? await tx.conversationDeliveryStatusReceipt.findMany({
     where: { OR: identities }, orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }], take: 301,
     select: { id: true, providerMessageId: true, providerAccountId: true, providerPhoneNumberId: true,
       status: true, providerTimestamp: true, receivedAt: true, failureCode: true, partId: true },

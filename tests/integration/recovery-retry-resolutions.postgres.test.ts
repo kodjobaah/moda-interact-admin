@@ -4,6 +4,7 @@ import { after, test } from 'node:test';
 import { PrismaClient, type ShopPlatform } from '@prisma/client';
 import { createRecoveryIdempotencyKey } from '@modainteract/moda-interact-shared/billing';
 import { deliveryOwnerSelect, readOwnedRecoveryDelivery } from '../../src/lib/admin/recovery-delivery/read.ts';
+import { readDeliveryMonitorPage } from '../../src/lib/admin/recovery-delivery/monitor-read.ts';
 import { executeRetryRepairRelease } from '../../src/lib/admin/recovery-retry-repair-resolution.ts';
 import { executeRetryReviewResolution } from '../../src/lib/admin/recovery-retry-review-resolution.ts';
 import { executeRetryResolutionBatch } from '../../src/lib/admin/recovery-retry-resolution-batch.ts';
@@ -16,7 +17,7 @@ const failedAt = new Date('2026-11-28T10:00:00.000Z');
 const activityAt = new Date('2026-11-28T09:45:00.000Z');
 const resolvedAt = new Date('2026-11-28T11:00:00.000Z');
 
-async function makeFixture(platform: ShopPlatform, code = '190', sender = '202', policy: 'REPAIR_REQUIRED' | 'REVIEW_REQUIRED' = 'REPAIR_REQUIRED') {
+async function makeFailureFixture(platform: ShopPlatform, code = '190', sender = '202', canonical = false) {
   const key = randomUUID();
   const shop = await db.shop.create({ data: { domain: `${key}.example.invalid`, platform } });
   const recovery = await db.checkoutRecovery.create({ data: { shopId: shop.id, checkoutToken: key,
@@ -32,14 +33,20 @@ async function makeFixture(platform: ShopPlatform, code = '190', sender = '202',
     outboundMessageId: message.id, failureCode: `WHATSAPP_DELIVERY_FAILED:${code}`, sentAt: message.sentAt } });
   const counter = await db.shopEntitlementCounter.create({ data: { shopId: shop.id, counter: 'LIFETIME_FREE_RECOVERY_CREDITS', grantedQuantity: 1 } });
   const reservationId = randomUUID();
+  const sourceKey = canonical ? createRecoveryIdempotencyKey(shop.id, `recovery-outreach:${attempt.id}`) : `reservation-${key}`;
   const original = await db.usageEvent.create({ data: { shopId: shop.id, provider: platform, metric: 'RECOVERY_CONVERSATION',
-    quantity: 1, idempotencyKey: `debit-${key}`, sourceType: 'FREE_RECOVERY_RESERVATION', sourceId: reservationId, occurredAt: message.sentAt! } });
+    quantity: 1, idempotencyKey: canonical ? createRecoveryIdempotencyKey(shop.id, sourceKey) : `debit-${key}`, sourceType: 'FREE_RECOVERY_RESERVATION', sourceId: reservationId, occurredAt: message.sentAt! } });
   const correction = await db.usageEvent.create({ data: { shopId: shop.id, provider: platform, metric: 'RECOVERY_CONVERSATION',
-    quantity: -1, idempotencyKey: `credit-${key}`, sourceType: 'RECOVERY_UNDELIVERABLE_COMPENSATION', sourceId: reservationId,
+    quantity: -1, idempotencyKey: canonical ? `arch028-undelivered:${reservationId}` : `credit-${key}`, sourceType: 'RECOVERY_UNDELIVERABLE_COMPENSATION', sourceId: reservationId,
     correctionOfUsageEventId: original.id, occurredAt: failedAt } });
   const reservation = await db.usageReservation.create({ data: { id: reservationId, shopId: shop.id, counterId: counter.id,
-    sourceKey: `reservation-${key}`, quantity: 1, status: 'COMMITTED', committedUsageEventId: original.id,
+    sourceKey, quantity: 1, status: 'COMMITTED', committedUsageEventId: original.id,
     compensationUsageEventId: correction.id, compensationReason: 'WHATSAPP_DELIVERY_FAILED', compensationDisposition: 'RESTORED_SPENDABLE', compensatedAt: failedAt } });
+  return { shop, recovery, message, attempt, reservation };
+}
+
+async function makeFixture(platform: ShopPlatform, code = '190', sender = '202', policy: 'REPAIR_REQUIRED' | 'REVIEW_REQUIRED' = 'REPAIR_REQUIRED') {
+  const { shop, recovery, message, attempt, reservation } = await makeFailureFixture(platform, code, sender);
   const intent = await db.recoveryOutreachRetryIntent.create({ data: { failedAttemptId: attempt.id, failedMessageId: message.id,
     fundingReservationId: reservation.id, providerFailureCode: code, policy, expectedGeneration: recovery.generation,
     expectedLastExternalActivityAt: activityAt } });
@@ -152,3 +159,67 @@ for (const platform of ['SHOPIFY', 'WOOCOMMERCE'] as const) {
     assert.equal(await db.recoveryOutreachAttempt.count({ where: { checkoutRecoveryId: fixture.recovery.id } }), 1);
   });
 }
+
+
+for (const platform of ['SHOPIFY', 'WOOCOMMERCE'] as const) {
+  test(`real PostgreSQL: ${platform} monitor includes historical compensated failure without a retry intent`, async () => {
+    const f = await makeFailureFixture(platform, '131049', '202', true);
+    await db.backgroundRuntimeConfig.upsert({ where: { id: 'default' }, create: { id: 'default' }, update: {} });
+    const onError = (error: unknown) => { throw error; };
+    const before = await db.usageReservation.findUniqueOrThrow({ where: { id: f.reservation.id } });
+    const result = await readDeliveryMonitorPage(db, { view: 'failures', recoveryId: f.recovery.id }, resolvedAt, onError);
+    assert.equal(result.scanned, 1);
+    assert.equal(result.rows.length, 1);
+    const row = result.rows[0]!;
+    assert.equal(row.platform, platform);
+    assert.equal(row.failureCode, '131049');
+    assert.equal(row.hasIntent, false);
+    assert.equal(row.assessment, 'NOT_RECORDED');
+    assert.equal(row.credit.state, 'RESTORED_SPENDABLE');
+    assert.equal((await readDeliveryMonitorPage(db, { view: 'not-recorded', recoveryId: f.recovery.id }, resolvedAt, onError)).rows.length, 1);
+    assert.equal((await readDeliveryMonitorPage(db, { view: 'repair', recoveryId: f.recovery.id }, resolvedAt, onError)).rows.length, 0);
+    assert.equal((await readDeliveryMonitorPage(db, { view: 'failures', recoveryId: f.recovery.id, cursor: `${failedAt.toISOString()}~${f.attempt.id}` }, resolvedAt, onError)).rows.length, 0);
+    assert.equal(await db.recoveryOutreachRetryIntent.count({ where: { failedAttemptId: f.attempt.id } }), 0);
+    assert.deepEqual(await db.usageReservation.findUniqueOrThrow({ where: { id: f.reservation.id } }), before);
+    assert.equal(await db.usageEvent.count({ where: { shopId: f.shop.id } }), 2);
+  });
+}
+
+test('real PostgreSQL: recorded marketing hold moves between cooldown and awaiting, then a successful physical retry appears in history', async () => {
+  const f = await makeFailureFixture('SHOPIFY', '131049', '202', true);
+  const due = new Date(failedAt.getTime() + 1440 * 60_000);
+  const intent = await db.recoveryOutreachRetryIntent.create({ data: {
+    failedAttemptId: f.attempt.id, failedMessageId: f.message.id, fundingReservationId: f.reservation.id,
+    providerFailureCode: '131049', policy: 'PROVIDER_POLICY_HOLD', notBeforeAt: due,
+    expectedGeneration: f.recovery.generation, expectedLastExternalActivityAt: activityAt,
+  } });
+  await db.backgroundRuntimeConfig.upsert({ where: { id: 'default' }, create: { id: 'default' }, update: {} });
+  const onError = (error: unknown) => { throw error; };
+  const read = (view: Parameters<typeof readDeliveryMonitorPage>[1]['view'], now: Date) => readDeliveryMonitorPage(db, { view, recoveryId: f.recovery.id }, now, onError);
+  assert.equal((await read('cooldown', resolvedAt)).rows[0]?.recordedNotBeforeAt, due.toISOString());
+  assert.equal((await read('awaiting', due)).rows[0]?.assessment, 'AWAITING_REVALIDATION');
+  const retryMessage = await db.conversationMessage.create({ data: {
+    conversationId: f.message.conversationId, direction: 'OUTBOUND', senderType: 'AUTOMATION', status: 'SENT',
+    content: 'Disposable retry fixture', providerMessageId: `wamid-${randomUUID()}`, sentAt: due,
+    dispatchProviderAccountId: '101', dispatchProviderPhoneNumberId: '202',
+  } });
+  // Initial physical retries use the unclaimed tuple, unlike claimed follow-ups.
+  // The outbound message's senderType still identifies the automated send.
+  const retryAttempt = await db.recoveryOutreachAttempt.create({ data: {
+    id: `retry_${intent.id}`, checkoutRecoveryId: f.recovery.id, recipient: f.attempt.recipient,
+    sequence: 3, trigger: 'INITIAL', configuredOfferMode: 'NONE', status: 'WAITING_FOR_RESPONSE',
+    initiatedBy: null, initiationKey: null, claimedAt: null,
+    outboundMessageId: retryMessage.id, sentAt: due,
+  } });
+  assert.equal(retryAttempt.initiatedBy, null);
+  assert.equal(retryAttempt.initiationKey, null);
+  assert.equal(retryAttempt.claimedAt, null);
+  assert.equal((await read('failures', due)).rows[0]?.assessment, 'RETRY_ACCEPTED');
+  assert.equal((await read('retried', due)).rows.length, 0);
+  await db.conversationMessage.update({ where: { id: retryMessage.id }, data: { status: 'DELIVERED', deliveredAt: due } });
+  const retried = await read('retried', due);
+  assert.equal(retried.rows.length, 1);
+  assert.equal(retried.rows[0]?.assessment, 'SUCCESSFULLY_RETRIED');
+  assert.equal(retried.rows[0]?.additionalAttemptsRecorded, 1);
+  assert.equal(retried.rows[0]?.credit.state, 'RESTORED_SPENDABLE');
+});

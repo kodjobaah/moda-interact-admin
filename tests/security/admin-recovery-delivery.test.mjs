@@ -197,3 +197,21 @@ test('all UI copy is registered and recovery drawer fetch is opt-in', () => {
   assert.match(readFileSync('src/app/(protected)/page.tsx', 'utf8'), /recovery && drawerTab === "delivery"\s*\? await readAdminRecoveryDelivery/);
   assert.match(readFileSync('src/components/admin/recovery-drawer.tsx', 'utf8'), /value="delivery"/);
 });
+
+test('summary monitoring can omit receipt lookups without changing the verified projection', async () => {
+  const f = fixture();
+  const full = await f.get();
+  f.calls.length = 0;
+  // The actual reader uses the same domain projection in either mode.
+  const summary = await read.readOwnedRecoveryDelivery({
+    checkoutRecovery: { findFirst: async () => f.state.newer },
+    recoveryOutreachAttempt: { findMany: async () => f.state.attempts },
+    usageReservation: { findMany: async () => f.state.reservations },
+    backgroundRuntimeConfig: { findUnique: async () => f.state.config },
+    conversationMessage: { findFirst: async () => f.state.inbound },
+    conversationDeliveryStatusReceipt: { findMany: async () => { throw new Error('receipt query must not execute'); } },
+  }, { owner: f.state.owner, shopId: 'shop', platform: 'SHOPIFY', now: at, includeReceipts: false });
+  assert.deepEqual(summary.projection, full.projection);
+  assert.deepEqual(summary.attempts[0].receipts, []);
+  assert.equal(summary.receiptHistoryTruncated, false);
+});
