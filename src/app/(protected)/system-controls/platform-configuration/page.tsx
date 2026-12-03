@@ -90,6 +90,7 @@ export default async function PlatformConfigurationPage({
               key={`${key}:${data.snapshot.version}`}
               snapshot={data.snapshot}
               routingPrompts={data.routingPrompts}
+              routingModels={data.routingModels}
             />
           ) : "snapshot" in data ? (
             <ConfigurationEditor

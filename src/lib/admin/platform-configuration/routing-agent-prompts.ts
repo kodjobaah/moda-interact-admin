@@ -6,6 +6,7 @@ import {
 } from "@prisma/client";
 import { ConfigurationError } from "./errors";
 import { ROUTING_PROMPT_PURPOSE } from "./routing-prompt-purpose";
+import { isEligibleRoutingPromptRevision } from "./routing-agent-references";
 
 type Db = Pick<
   PrismaClient,
@@ -18,6 +19,7 @@ export type RoutingPromptOptions = {
     revisionNumber: number;
     contentHash: string | null;
     promptText: string;
+    publishedAt: string;
   }[];
 };
 export async function readRoutingPromptOptions(
@@ -44,19 +46,35 @@ export async function readRoutingPromptOptions(
       where: {
         promptId: lineages[0].id,
         status: "PUBLISHED",
+        publishedAt: { not: null },
         sourceContext: { path: ["purpose"], equals: ROUTING_PROMPT_PURPOSE },
+        configurations: { none: {} },
       },
       orderBy: { revisionNumber: "desc" },
-      take: 30,
       select: {
         id: true,
         revisionNumber: true,
         contentHash: true,
         promptText: true,
+        status: true,
+        publishedAt: true,
+        sourceContext: true,
+        prompt: { select: { scope: true, shopId: true } },
       },
     }),
   ]);
-  return { latestRevisionNumber: latest?.revisionNumber ?? 0, revisions };
+  return {
+    latestRevisionNumber: latest?.revisionNumber ?? 0,
+    revisions: revisions
+      .filter(isEligibleRoutingPromptRevision)
+      .map((revision) => ({
+        id: revision.id,
+        revisionNumber: revision.revisionNumber,
+        contentHash: revision.contentHash,
+        promptText: revision.promptText,
+        publishedAt: revision.publishedAt!.toISOString(),
+      })),
+  };
 }
 
 export async function publishRoutingPromptWithDependencies(

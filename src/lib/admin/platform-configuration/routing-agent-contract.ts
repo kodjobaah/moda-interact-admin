@@ -138,7 +138,7 @@ export const ROUTING_AGENT_CONTRACT: ConfigurationContract = {
   kind: "policy",
   requiredRole: "SUPER_ADMIN",
   description:
-    "Independent routing decisions. Missing or invalid settings disable semantic selection; neutral clarification remains the safe path. These settings never change the normal commerce agent.",
+    "Independent routing decisions. A valid disabled policy uses neutral clarification; missing or invalid settings prevent routing until repaired. These settings never change the normal commerce agent.",
   canReset: false,
   fields: [],
   editor: "routing-agent",

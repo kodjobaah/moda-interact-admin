@@ -12,6 +12,7 @@ import {
   type RoutingAgentPolicy,
 } from "@/lib/admin/platform-configuration/routing-agent-contract";
 import type { RoutingPromptOptions } from "@/lib/admin/platform-configuration/routing-agent-prompts";
+import type { RoutingModelOption } from "@/lib/admin/platform-configuration/routing-agent-model-options";
 import type { ConfigurationSnapshot } from "@/lib/admin/platform-configuration/repository";
 import {
   RoutingAgentFields,
@@ -23,9 +24,11 @@ import {
 export function RoutingAgentEditor({
   snapshot,
   routingPrompts,
+  routingModels = [],
 }: {
   snapshot: ConfigurationSnapshot;
   routingPrompts?: RoutingPromptOptions;
+  routingModels?: RoutingModelOption[];
 }) {
   const router = useRouter();
   const processing = useRef(false);
@@ -46,6 +49,31 @@ export function RoutingAgentEditor({
         code: "INVALID_INPUT",
         message: validation.message,
         fieldErrors: validation.fieldErrors,
+      });
+      return;
+    }
+    const fieldErrors: Record<string, string> = {};
+    if (
+      !routingPrompts?.revisions.some(
+        (revision) => revision.id === draft.promptRevisionId,
+      )
+    )
+      fieldErrors.promptRevisionId =
+        "Choose an eligible published routing revision.";
+    if (
+      draft["modelBinding.kind"] === "FIXED_CATALOGUE" &&
+      !routingModels.some(
+        (model) => model.id === draft["modelBinding.modelCatalogueEntryId"],
+      )
+    )
+      fieldErrors["modelBinding.modelCatalogueEntryId"] =
+        "Choose an eligible platform model.";
+    if (Object.keys(fieldErrors).length) {
+      setResult({
+        ok: false,
+        code: "INVALID_INPUT",
+        message: "Choose available routing references before saving.",
+        fieldErrors,
       });
       return;
     }
@@ -129,8 +157,8 @@ export function RoutingAgentEditor({
       </p>
       {(snapshot.invalidStoredValue || !snapshot.version) && (
         <p role="alert" className="my-3 rounded bg-amber-50 p-3 text-sm">
-          Semantic selection is unavailable until a complete valid policy is
-          saved. The router uses neutral clarification instead.
+          Save a complete valid policy before using checkout routing. A saved
+          policy with semantic selection disabled uses neutral clarification.
         </p>
       )}
       {routingPrompts && (
@@ -181,34 +209,6 @@ export function RoutingAgentEditor({
               </p>
             )}
           </form>
-          <label className="mt-3 block text-sm font-semibold">
-            Recent published routing revisions
-            <select
-              disabled={pending}
-              value={
-                routingPrompts.revisions.some(
-                  (revision) => revision.id === draft.promptRevisionId,
-                )
-                  ? draft.promptRevisionId
-                  : ""
-              }
-              onChange={(e) =>
-                e.target.value &&
-                setDraft((previous) => ({
-                  ...previous,
-                  promptRevisionId: e.target.value,
-                }))
-              }
-              className="mt-1 block w-full rounded border p-2"
-            >
-              <option value="">Choose a revision, or enter its ID below</option>
-              {routingPrompts.revisions.map((revision) => (
-                <option key={revision.id} value={revision.id}>
-                  Revision {revision.revisionNumber} · {revision.id}
-                </option>
-              ))}
-            </select>
-          </label>
           {routingPrompts.revisions.find(
             (revision) => revision.id === draft.promptRevisionId,
           ) && (
@@ -229,6 +229,8 @@ export function RoutingAgentEditor({
         <fieldset disabled={pending} className="space-y-5">
           <RoutingAgentFields
             draft={draft}
+            routingModels={routingModels}
+            routingPrompts={routingPrompts?.revisions ?? []}
             errors={result && !result.ok ? result.fieldErrors : undefined}
             onChange={(key, value) => {
               setDraft((previous) => ({ ...previous, [key]: value }));

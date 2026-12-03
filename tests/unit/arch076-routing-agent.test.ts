@@ -11,7 +11,11 @@ import {
   validateRoutingAgentPolicy,
 } from "../../src/lib/admin/platform-configuration/routing-agent-contract";
 import { validateRoutingAgentReferences } from "../../src/lib/admin/platform-configuration/routing-agent-references";
-import { publishRoutingPromptWithDependencies } from "../../src/lib/admin/platform-configuration/routing-agent-prompts";
+import {
+  publishRoutingPromptWithDependencies,
+  readRoutingPromptOptions,
+} from "../../src/lib/admin/platform-configuration/routing-agent-prompts";
+import { readRoutingModelOptions } from "../../src/lib/admin/platform-configuration/routing-agent-model-options";
 import { mutateConfigurationWithDependencies } from "../../src/lib/admin/platform-configuration/mutate";
 import { readConfigurationHistory } from "../../src/lib/admin/platform-configuration/repository";
 import {
@@ -279,4 +283,90 @@ test("invalid historical routing JSON never exposes unknown secret values", asyn
   });
   assert.deepEqual(history.entries[0].afterValue, policy);
   assert.equal(JSON.stringify(history).includes("sensitive-test-value"), false);
+});
+
+test("model options enforce platform eligibility and expose no model configuration", async () => {
+  const valid = {
+    id: "model-a",
+    displayName: "Example",
+    provider: "deepseek",
+    providerModelId: "deepseek-chat",
+    configurationSchemaVersion: 1,
+    configuration: {},
+  };
+  const result = await readRoutingModelOptions({
+    commerceModelCatalogueEntry: {
+      findMany: async (query: unknown) => {
+        assert.deepEqual((query as { where: object }).where, {
+          enabled: true,
+          editVersion: { gte: 1 },
+          availability: {
+            scope: "PLATFORM",
+            shopId: null,
+            enabled: true,
+            editVersion: { gte: 1 },
+          },
+        });
+        return [
+          valid,
+          { ...valid, id: "bad", configuration: { apiKey: "never" } },
+        ];
+      },
+    },
+  } as never);
+  assert.deepEqual(result, [
+    {
+      id: "model-a",
+      displayName: "Example",
+      provider: "deepseek",
+      providerModelId: "deepseek-chat",
+    },
+  ]);
+});
+
+test("prompt options show eligible published revisions including older selected revisions", async () => {
+  const promptText = "Routing only";
+  const publishedAt = new Date("2026-12-01T12:00:00Z");
+  const valid = {
+    id: "revision-old",
+    revisionNumber: 1,
+    status: "PUBLISHED",
+    promptText,
+    contentHash: createHash("sha256").update(promptText).digest("hex"),
+    publishedAt,
+    sourceContext: { purpose: "RECOVERY_ROUTING", schemaVersion: 1 },
+    prompt: { scope: "PLATFORM", shopId: null },
+  };
+  const options = await readRoutingPromptOptions({
+    commerceAgentPrompt: { findMany: async () => [{ id: "lineage" }] },
+    commerceAgentPromptRevision: {
+      findFirst: async () => ({ revisionNumber: 42 }),
+      findMany: async (query: {
+        where: Record<string, unknown>;
+        take?: number;
+      }) => {
+        assert.deepEqual(query.where.configurations, { none: {} });
+        assert.equal(query.take, undefined);
+        return [
+          valid,
+          { ...valid, id: "bad-hash", contentHash: "bad" },
+          {
+            ...valid,
+            id: "wrong-version",
+            sourceContext: { purpose: "RECOVERY_ROUTING", schemaVersion: 2 },
+          },
+        ];
+      },
+    },
+  } as never);
+  assert.equal(options.latestRevisionNumber, 42);
+  assert.deepEqual(options.revisions, [
+    {
+      id: valid.id,
+      revisionNumber: 1,
+      promptText,
+      contentHash: valid.contentHash,
+      publishedAt: publishedAt.toISOString(),
+    },
+  ]);
 });

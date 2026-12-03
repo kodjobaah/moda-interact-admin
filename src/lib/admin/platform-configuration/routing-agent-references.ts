@@ -20,6 +20,51 @@ type ReferenceDatabase = Pick<
   | "commerceAgentConfiguration"
 >;
 
+/** Shared eligibility predicates for the editor options and the authoritative save. */
+export function isEligibleRoutingPromptRevision(prompt: {
+  status: string;
+  promptText: string;
+  contentHash: string | null;
+  publishedAt: Date | null;
+  sourceContext: unknown;
+  prompt: { scope: string; shopId: string | null };
+}): boolean {
+  return (
+    isRoutingPromptRevision(prompt) &&
+    (prompt.sourceContext as Record<string, unknown>)?.schemaVersion === 1 &&
+    prompt.status === "PUBLISHED" &&
+    prompt.publishedAt !== null &&
+    prompt.prompt.scope === "PLATFORM" &&
+    prompt.prompt.shopId === null &&
+    !!prompt.promptText.trim() &&
+    prompt.contentHash ===
+      createHash("sha256").update(prompt.promptText).digest("hex")
+  );
+}
+
+export function hasValidRoutingModelConfiguration(model: {
+  provider: string;
+  providerModelId: string;
+  configurationSchemaVersion: number;
+  configuration: unknown;
+}): boolean {
+  try {
+    if (
+      model.configurationSchemaVersion !==
+      COMMERCE_MODEL_CONFIGURATION_SCHEMA_VERSION
+    )
+      return false;
+    CommerceModelConfigurationSchema.parse(model.configuration);
+    createOpenRouterModelId({
+      provider: model.provider,
+      providerModelId: model.providerModelId,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Run inside the policy CAS transaction. References are rechecked by the worker at use. */
 export async function validateRoutingAgentReferences(
   db: ReferenceDatabase,
@@ -49,18 +94,7 @@ export async function validateRoutingAgentReferences(
       prompt: { select: { scope: true, shopId: true } },
     },
   });
-  if (
-    !prompt ||
-    !isRoutingPromptRevision(prompt) ||
-    (prompt.sourceContext as Record<string, unknown>)?.schemaVersion !== 1 ||
-    prompt.status !== "PUBLISHED" ||
-    !prompt.publishedAt ||
-    prompt.prompt.scope !== "PLATFORM" ||
-    prompt.prompt.shopId !== null ||
-    !prompt.promptText.trim() ||
-    prompt.contentHash !==
-      createHash("sha256").update(prompt.promptText).digest("hex")
-  )
+  if (!prompt || !isEligibleRoutingPromptRevision(prompt))
     invalid("Select a valid published platform routing prompt revision.");
   const normalAgent = await db.commerceAgentConfiguration.findFirst({
     where: { activePromptRevisionId: policy.promptRevisionId },
@@ -95,22 +129,10 @@ export async function validateRoutingAgentReferences(
       model.availability.shopId !== null
     )
       invalid("Select an enabled model from enabled platform availability.");
-    try {
-      if (
-        model.configurationSchemaVersion !==
-        COMMERCE_MODEL_CONFIGURATION_SCHEMA_VERSION
-      )
-        invalid("Model configuration version is unsupported.");
-      CommerceModelConfigurationSchema.parse(model.configuration);
-      createOpenRouterModelId({
-        provider: model.provider,
-        providerModelId: model.providerModelId,
-      });
-    } catch {
+    if (!hasValidRoutingModelConfiguration(model))
       invalid(
         "The selected model has invalid provider parameters; repair it in the model catalogue.",
       );
-    }
   }
   // No credentials are loaded or returned to the client. VERIFIED_SHOP_INHERIT
   // has no fake shop fallback: the worker may resolve it only after ownership proof.

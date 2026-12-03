@@ -1,4 +1,6 @@
 import type { RoutingAgentPolicy } from "@/lib/admin/platform-configuration/routing-agent-contract";
+import type { RoutingModelOption } from "@/lib/admin/platform-configuration/routing-agent-model-options";
+import type { RoutingPromptOptions } from "@/lib/admin/platform-configuration/routing-agent-prompts";
 
 export type RoutingDraft = Record<string, string>;
 export const ROUTING_NUMERIC_FIELDS = [
@@ -88,8 +90,12 @@ export function RoutingAgentFields({
   draft,
   onChange,
   errors,
+  routingModels = [],
+  routingPrompts = [],
 }: {
   draft: RoutingDraft;
+  routingModels?: RoutingModelOption[];
+  routingPrompts?: RoutingPromptOptions["revisions"];
   onChange: (key: string, value: string) => void;
   errors?: Record<string, string>;
 }) {
@@ -103,22 +109,48 @@ export function RoutingAgentFields({
         {errors[name]}
       </p>
     ) : null;
-  const input = (name: string, label: string) => (
-    <label className="block space-y-1 text-sm" key={name}>
-      <span className="font-semibold">{label}</span>
-      <input
-        name={name}
-        value={draft[name] ?? ""}
-        onChange={(event) => onChange(name, event.target.value)}
-        required
-        maxLength={191}
-        aria-invalid={Boolean(errors?.[name])}
-        aria-describedby={errors?.[name] ? `routing-error-${name}` : undefined}
-        className="w-full rounded border border-gray-300 p-2"
-      />
-      {error(name)}
-    </label>
-  );
+  const selectReference = (
+    name: string,
+    label: string,
+    options: { id: string; label: string }[],
+  ) => {
+    const value = draft[name] ?? "";
+    const unavailable =
+      !!value && !options.some((option) => option.id === value);
+    return (
+      <label className="block space-y-1 text-sm" key={name}>
+        <span className="font-semibold">{label}</span>
+        <select
+          name={name}
+          value={value}
+          onChange={(event) => onChange(name, event.target.value)}
+          required
+          aria-invalid={unavailable || Boolean(errors?.[name])}
+          aria-describedby={errors?.[name] ? `routing-error-${name}` : undefined}
+          className="w-full rounded border border-gray-300 p-2"
+        >
+          <option value="">Choose an eligible option</option>
+          {unavailable && (
+            <option value={value} disabled>
+              Saved selection unavailable — choose a replacement
+            </option>
+          )}
+          {options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {options.length === 0 && (
+          <span className="block text-sm text-gray-600">
+            No eligible options available. Configure or publish one, then
+            refresh.
+          </span>
+        )}
+        {error(name)}
+      </label>
+    );
+  };
   return (
     <div className="space-y-5">
       <label className="block text-sm font-semibold">
@@ -158,9 +190,13 @@ export function RoutingAgentFields({
         {error("modelBinding.kind")}
       </label>
       {draft["modelBinding.kind"] === "FIXED_CATALOGUE" &&
-        input(
+        selectReference(
           "modelBinding.modelCatalogueEntryId",
-          "Platform model catalogue entry ID",
+          "Platform model catalogue entry",
+          routingModels.map((model) => ({
+            id: model.id,
+            label: `${model.displayName} · ${model.provider}/${model.providerModelId}`,
+          })),
         )}
       <p className="text-sm text-gray-600">
         Provider, model parameters and reasoning settings come from the{" "}
@@ -170,9 +206,13 @@ export function RoutingAgentFields({
         . No credentials are entered here. Inherited selection has no
         unknown-shop fallback.
       </p>
-      {input(
+      {selectReference(
         "promptRevisionId",
-        "Published platform routing prompt revision ID",
+        "Published platform routing prompt revision",
+        routingPrompts.map((revision) => ({
+          id: revision.id,
+          label: `Routing revision ${revision.revisionNumber} · ${revision.publishedAt.slice(0, 10)}`,
+        })),
       )}
       <p className="text-sm text-gray-600">
         Use a separate published routing prompt. The normal commerce agent’s

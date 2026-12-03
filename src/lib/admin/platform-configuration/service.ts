@@ -1,4 +1,5 @@
 import { requireConfigurationSuperAdmin } from "./configuration-authorization";
+import { readRoutingModelOptions } from "./routing-agent-model-options";
 import {
   readRoutingPromptOptions,
   publishRoutingPromptWithDependencies,
@@ -74,7 +75,10 @@ export async function configurationPageData(key: unknown, cursor?: string) {
     history,
     environment: env,
     ...(selected.key === "recovery.routingAgent"
-      ? { routingPrompts: await readRoutingPromptOptions(prisma) }
+      ? {
+          routingPrompts: await readRoutingPromptOptions(prisma),
+          routingModels: await readRoutingModelOptions(prisma),
+        }
       : {}),
   };
 }
