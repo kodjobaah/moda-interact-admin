@@ -109,10 +109,21 @@ If any unexpected database FK restriction occurs, the transaction fails and
 rolls back. Investigate the restriction; **do not disable foreign keys or cascade
 by manually clearing unrelated rows**. The source schema is authoritative.
 
+## Transaction conflicts
+
+A Prisma `P2034` write conflict/deadlock retries the full merchant transaction,
+not the individual failed statement. There are at most five attempts, with
+exponential backoff and jitter between transactions. Fresh attempts recheck
+merchant identity and inventory acknowledgements. Other errors stop immediately.
+The original exception is printed on failure; if retries are exhausted, keep
+writers stopped and investigate before starting another deletion. This retry
+mechanism does not pause workers or expand the authorized deletion scope.
+
 ## Validation
 
 ```bash
-node --test tests/security/admin-delete-merchant-data.test.mjs
+node --test tests/security/admin-delete-merchant-data.test.mjs \
+  tests/security/merchant-deletion-transaction.test.mjs
 npm test
 ```
 

@@ -34,7 +34,7 @@ The fixture is shop-scoped and uses deterministic IDs beginning with:
 manual-usage-overview-
 ```
 
-It does not create or alter a Shopify subscription. The target shop must already have a Moda `Subscription` projected from Shopify.
+It does not create or alter the platform subscription. The target Shopify or WooCommerce shop must already have an active Moda `Subscription` and `BillingPlan`.
 
 ## Check current fixture state
 
@@ -60,6 +60,7 @@ This creates:
 - 11 named test customers;
 - one guest customer grouping;
 - 13 checkout recoveries;
+- a synthetic saved basket line on each recovery for the recovery-detail view;
 - all six recovery statuses: `COMPLETED`, `ENGAGED`, `MESSAGE_SENT`, `DETECTED`, `EXPIRED`, and `CANCELLED`;
 - recovery conversations;
 - messages covering `DELIVERED`, `SENT`, and `FAILED` display states;

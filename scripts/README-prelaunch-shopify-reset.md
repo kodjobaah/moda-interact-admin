@@ -130,7 +130,18 @@ requires that manifest and repeats the safety checks inside its transaction.
 If any preflight, backup, restore or rehearsal check fails, **no live deletion
 begins**. Each shop is then
 removed in its own database transaction: a later failure can leave a **partial
-reset**. Keep the verified backup so the database can be restored if needed.
+reset** across merchants. Keep the verified backup so the database can be
+restored if needed.
+
+If Prisma reports `P2034` (write conflict/deadlock), the per-shop CLI retries the
+entire transaction, at most five total attempts, with exponential backoff
+(500 ms, 1 s, 2 s, 4 s plus up to 50% jitter). Each attempt re-reads the merchant
+identity, inventory acknowledgements, safety scope and protected rows, and
+repeats every deletion and postcondition. The original error is printed on
+failure. Backup creation and rehearsal authorization are not repeated per
+transaction attempt. Other errors stop immediately. Exhausted retries do not
+bypass any safety guard; keep writers stopped, investigate concurrent activity,
+and review the merchant's current status before retrying the reset.
 
 Afterward verify selected Shopify merchants are absent from the Moda database, other Shopify and WooCommerce
 shop identities are unchanged, and no merchant-owned activity or retries remain
@@ -144,7 +155,8 @@ R2 or Shopify provider data. Do not treat it as a full infrastructure backup.
 ```bash
 node --test tests/security/admin-delete-merchant-data.test.mjs \
   tests/security/prelaunch-shopify-reset.test.mjs \
-  tests/security/prelaunch-reset-delivery.test.mjs
+  tests/security/prelaunch-reset-delivery.test.mjs \
+  tests/security/merchant-deletion-transaction.test.mjs
 bash -n delete_shopify_merchants.sh
 node scripts/test-prelaunch-reset-delivery-postgres.mjs
 ```

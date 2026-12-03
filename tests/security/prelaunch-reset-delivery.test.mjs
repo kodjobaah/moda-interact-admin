@@ -26,50 +26,11 @@ import {
   assertLegacyInventoryGone,
 } from "../../scripts/prelaunch-reset-verification.mjs";
 
-const identityKeys = [
-  "customers",
-  "checkoutRecoveries",
-  "conversations",
-  "usageReservations",
-  "usageEvents",
-  "customerPhones",
-  "conversationMessages",
-  "recoveryOutreachAttempts",
-  "recoveryOutreachRetryIntents",
-  "retryRepairResolutions",
-  "retryAutomaticRepairEvidence",
-  "conversationAllowanceBlocks",
-  "deferredFundingReservations",
-  "deferredFundingReplacements",
-  "recipientMarketingClearances",
-  "conversationDeliveryParts",
-  "linkedDeliveryReceipts",
-  "rootDeliveryReceipts",
-  "recipientReachability",
-  "recoverySenderRoutes",
-  "recoverySenderAssignments",
-];
-const blockerKeys = [
-  "unresolvedMarketingFailures",
-  "providerOptOutFailures",
-  "retainedNoContactPhones",
-  "activeRecipientSuppressions",
-  "unresolvedProviderDispatches",
-  "unresolvedPartDispatches",
-  "crossMerchantRepairEvidence",
-  "crossMerchantReferences",
-];
-function scope(overrides = {}) {
-  return {
-    ids: Object.fromEntries(
-      identityKeys.map((key) => [key, [`fixture-${key}`]]),
-    ),
-    blockers: {
-      ...Object.fromEntries(blockerKeys.map((key) => [key, 0])),
-      ...overrides,
-    },
-  };
-}
+import {
+  identityKeys,
+  blockerKeys,
+  scope,
+} from "./fixtures/prelaunch-reset-scope.mjs";
 
 test("delivery inventory binds merchant ID, reports only counts, includes every new audit model", async () => {
   const fixture = scope({ unresolvedMarketingFailures: 1 });
@@ -299,27 +260,48 @@ test("CLI rechecks safety inside the deletion transaction and verifies before re
     new URL("../../scripts/delete-merchant-data.mjs", import.meta.url),
     "utf8",
   );
-  assert.ok(
-    cli.indexOf("await verifyRehearsalManifest") <
-      cli.indexOf("prisma.$transaction"),
+  const helper = readFileSync(
+    new URL("../../scripts/merchant-deletion-transaction.mjs", import.meta.url),
+    "utf8",
   );
-  const check = cli.indexOf("assertResetSafety(currentScope, copyOnly, purge)");
-  const receiptDelete = cli.indexOf(
+  const operation = readFileSync(
+    new URL("../../scripts/merchant-reset-operation.mjs", import.meta.url),
+    "utf8",
+  );
+  const manifest = cli.indexOf("await verifyRehearsalManifest");
+  const transaction = cli.indexOf("await runMerchantDeletionTransaction(");
+  const callback = cli.indexOf(
+    "deleteMerchantWithinTransaction(tx, shop, options",
+  );
+  assert.ok(manifest >= 0 && transaction > manifest && callback > transaction);
+  assert.match(
+    helper,
+    /await prisma\.\$transaction\(operation, transactionOptions\)/,
+  );
+  const identity = operation.indexOf("await tx.shop.findUnique");
+  const inventory = operation.indexOf("await merchantInventory(tx, current)");
+  assert.ok(identity >= 0 && inventory > identity);
+  const check = operation.indexOf(
+    "assertResetSafety(currentScope, copyOnly, purge)",
+  );
+  const receiptDelete = operation.indexOf(
     "await deleteScopedRootDeliveryReceipts(tx, currentScope)",
   );
+  const deletion = operation.indexOf(
+    "const removed = await deleteMerchantDatabaseRows",
+  );
+  const deliveryGone = operation.indexOf(
+    "await assertResetDeliveryGone(tx, currentScope)",
+  );
+  const protectedCheck = operation.indexOf("assertProtectedResetRows(");
+  const result = operation.indexOf("return removed;");
   assert.ok(
-    check >= 0 &&
-      receiptDelete > check &&
-      receiptDelete <
-        cli.indexOf("const removed = await deleteMerchantDatabaseRows"),
+    check > inventory && receiptDelete > check && deletion > receiptDelete,
   );
   assert.ok(
-    cli.indexOf("await assertResetDeliveryGone(tx, currentScope)") <
-      cli.indexOf("return removed;"),
-  );
-  assert.ok(
-    cli.indexOf("assertProtectedResetRows(protectedBefore") <
-      cli.indexOf("return removed;"),
+    deliveryGone > deletion &&
+      protectedCheck > deliveryGone &&
+      result > protectedCheck,
   );
 });
 

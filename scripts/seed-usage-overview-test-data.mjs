@@ -205,9 +205,6 @@ const handoverCases = [
   },
 ];
 
-function humanCase(index) {
-  return handoverCases.some((entry) => entry.index === index);
-}
 function recentInboundCase(index) {
   return index === 1 || index === 2 || index === 3;
 }
@@ -1308,12 +1305,12 @@ async function seedDatabase(
     const customers = customerFixtures(shop.id, domain, now);
     await transaction.customer.createMany({ data: customers });
 
-    const recoveries = recoveryFixtures(shop.id, now).map((row, index) => ({
+    const recoveries = recoveryFixtures(shop.id, now).map((row) => ({
       ...row,
       shopId: shop.id,
-      ...(humanOptions && humanCase(index)
-        ? { lineItems: basketFixture(row) }
-        : {}),
+      // Keep the ordinary UI fixture useful for recovery detail as well.
+      // This synthetic saved basket does not enqueue or send outreach.
+      lineItems: basketFixture(row),
     }));
     await transaction.checkoutRecovery.createMany({ data: recoveries });
 
