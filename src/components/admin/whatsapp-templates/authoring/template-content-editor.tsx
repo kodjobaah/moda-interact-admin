@@ -103,12 +103,28 @@ export function TemplateContentEditor({
             <ShopBrandMediaHeaderSection
               controller={media}
               selectedRole={draft.shopBrandMediaRole}
+              allowCompositeImage={
+                draft.promotionTarget !== "ALTERNATIVE_PRODUCT"
+              }
               allowProductImage={
+                !draft.commonLayout &&
                 draft.offerType !== "NO_OFFER" &&
                 draft.promotionTarget !== undefined
               }
               onSelect={(shopBrandMediaRole) =>
-                onChange({ ...draft, header: [], shopBrandMediaRole })
+                onChange({
+                  ...draft,
+                  header: [],
+                  shopBrandMediaRole,
+                  ...(shopBrandMediaRole === "OUTREACH_COMPOSITE" &&
+                  !draft.footer.length
+                    ? {
+                        footer: [
+                          { type: "text", value: "Reply STOP to opt out." },
+                        ],
+                      }
+                    : {}),
+                })
               }
             />
           )}

@@ -1,5 +1,6 @@
 import { TemplateCompositeProfilePreview } from "./template-composite-profile-preview";
 import { ConversationProductImageExample } from "./conversation-product-image-example";
+import { OutreachCompositeExample } from "./outreach-composite-example";
 import type { TemplatePreviewDTO } from "@/lib/admin/whatsapp-templates/authoring/types";
 import type { MediaRoleView } from "@/lib/admin/whatsapp-templates/media/readiness";
 import { ShopBrandMediaPreview } from "../media/shop-brand-media-preview";
@@ -81,9 +82,11 @@ export function TemplateReadOnlyPreview({
                   preview.productImage && <ConversationProductImageExample />}
                 {preview.headerMediaRole && (
                   <div className="mb-3" aria-label="IMAGE header preview">
-                    {verifiedMedia?.status === "READY" &&
-                    verifiedMedia.role === preview.headerMediaRole &&
-                    mediaDomain ? (
+                    {preview.headerMediaRole === "OUTREACH_COMPOSITE" ? (
+                      <OutreachCompositeExample />
+                    ) : verifiedMedia?.status === "READY" &&
+                      verifiedMedia.role === preview.headerMediaRole &&
+                      mediaDomain ? (
                       <ShopBrandMediaPreview
                         media={verifiedMedia}
                         domain={mediaDomain}

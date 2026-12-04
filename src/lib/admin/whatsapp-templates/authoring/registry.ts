@@ -130,7 +130,10 @@ export function eligibleVariables(draft: TemplateAst): SemanticVariable[] {
     ...(draft.family === "META_RECOVERY"
       ? ["checkout.itemsSummary" as const]
       : []),
-    ...SHOP_BRAND_VARIABLES,
+    ...(draft.family === "META_RECOVERY" &&
+    draft.shopBrandMediaRole === "OUTREACH_COMPOSITE"
+      ? []
+      : SHOP_BRAND_VARIABLES),
   ];
   if (
     draft.family === "MODA_CONVERSATION_WRAPPER" ||

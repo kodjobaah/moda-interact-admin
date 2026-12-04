@@ -133,15 +133,21 @@ export function frozenLocaleSnapshot(
       "INVALID_LOCALE",
       "Common layout locale does not match the registered language.",
     );
-  if (source.stage === "INITIAL") {
+  if (
+    source.stage === "INITIAL" ||
+    source.shopBrandMediaRole === "OUTREACH_COMPOSITE"
+  ) {
     const compliant = validateTemplateStructure(source, {
       requireInitialReply: true,
+      requireFollowUpBasket: source.shopBrandMediaRole === "OUTREACH_COMPOSITE",
       contentLanguageTag: row.languageTag,
     });
     if (!compliant.ok)
       fail(
         "INVALID_LOCALE",
-        `Initial recovery semantics are incomplete for ${row.languageTag}.`,
+        source.stage === "INITIAL"
+          ? `Initial recovery semantics are incomplete for ${row.languageTag}.`
+          : `Follow-up recovery semantics are incomplete for ${row.languageTag}.`,
       );
   }
   const contentHash = row.contentHash;

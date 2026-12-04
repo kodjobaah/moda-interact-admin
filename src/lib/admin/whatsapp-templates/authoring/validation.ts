@@ -7,11 +7,15 @@ import { requireCommonLayout } from "./common-layout";
 import { metaBodyIssues, projectMetaBody } from "./meta-body";
 import { eligibleHeaderVariables, eligibleVariables } from "./registry";
 import { splitInitialReplyBody } from "./initial-reply-instructions";
-import { RecoveryTemplateHeaderMediaRoleSchema } from "@modainteract/moda-interact-shared/recovery-template-bindings";
+import {
+  hasOutreachCompositeBindings,
+  RecoveryTemplateHeaderMediaRoleSchema,
+} from "@modainteract/moda-interact-shared/recovery-template-bindings";
 import type {
   AuthoringIssue,
   ContentNode,
   PromotionTarget,
+  MetaTemplateAst,
   TemplateAst,
 } from "./types";
 
@@ -119,6 +123,14 @@ export function validateTemplateStructure(
       )
         fail("commonLayout", "Common layout language must match this locale.");
       else trustedCommonLayout = true;
+      if (raw.shopBrandMediaRole === "OUTREACH_COMPOSITE") {
+        const error = compositeProfileError(ref.prepared.compositeProfile);
+        if (error)
+          fail(
+            "commonLayout",
+            `Outreach composite requires a reviewed layout profile. ${error}`,
+          );
+      }
     } catch {
       fail("commonLayout", "Select a valid saved common shop layout.");
     }
@@ -129,11 +141,13 @@ export function validateTemplateStructure(
       );
     if (
       raw.shopBrandMediaRole !== undefined &&
-      !["LOGO", "SQUARE_LOGO"].includes(String(raw.shopBrandMediaRole))
+      !["LOGO", "SQUARE_LOGO", "OUTREACH_COMPOSITE"].includes(
+        String(raw.shopBrandMediaRole),
+      )
     )
       fail(
         "shopBrandMediaRole",
-        "Choose a genuine logo or square logo IMAGE header, or leave the header absent for TEXT fallback.",
+        "Choose an outreach composite, genuine logo or square logo IMAGE header, or leave the header absent for TEXT fallback.",
       );
     if (
       raw.shopBrandMediaRole === undefined &&
@@ -287,6 +301,35 @@ export function validateTemplateStructure(
   )
     fail("body", "Body cannot be empty.");
   if (meta) {
+    if (raw.shopBrandMediaRole === "OUTREACH_COMPOSITE") {
+      if (!trustedCommonLayout)
+        fail(
+          "commonLayout",
+          "Select a reviewed common layout with a composite profile.",
+        );
+      if (
+        raw.promotionTarget === "ALTERNATIVE_PRODUCT" ||
+        (raw.offerType !== "NO_OFFER" && raw.promotionTarget !== "CHECKOUT")
+      )
+        fail(
+          "promotionTarget",
+          "Outreach composites show a product from the verified checkout. Select the checkout target for an offer.",
+        );
+      const footer = Array.isArray(raw.footer) ? raw.footer : [];
+      if (
+        !footer.some(
+          (node) =>
+            object(node) &&
+            node.type === "text" &&
+            typeof node.value === "string" &&
+            /\bSTOP\b/i.test(node.value),
+        )
+      )
+        fail(
+          "footer",
+          "Keep a reviewed opt-out instruction containing STOP outside the image.",
+        );
+    }
     if (raw.shopBrandMediaRole !== undefined) {
       if (
         !RecoveryTemplateHeaderMediaRoleSchema.safeParse(raw.shopBrandMediaRole)
@@ -608,6 +651,35 @@ export function validateTemplateStructure(
       : 0;
     if (count !== 1)
       fail("body", "Exactly one response.body slot is required.");
+  }
+  if (
+    meta &&
+    raw.shopBrandMediaRole === "OUTREACH_COMPOSITE" &&
+    !issues.length
+  ) {
+    try {
+      const draft = raw as unknown as MetaTemplateAst;
+      if (
+        !hasOutreachCompositeBindings({
+          schemaVersion: 1,
+          headerMediaRole: draft.shopBrandMediaRole,
+          promotionTarget: draft.promotionTarget,
+          header: [],
+          body: projectMetaBody(draft).bindings,
+        })
+      )
+        fail(
+          "body",
+          "Outreach composites require the shop name, exactly one basket summary, and exactly one shop website and checkout URL in the visible Meta BODY. Merchant branding must not be required.",
+        );
+    } catch (error) {
+      fail(
+        "body",
+        error instanceof Error
+          ? error.message
+          : "Unable to verify composite message bindings.",
+      );
+    }
   }
   return issues.length
     ? { ok: false, issues }

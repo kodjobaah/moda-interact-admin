@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import { MODA_SUPPORTED_LANGUAGE_TAGS } from "@modainteract/moda-interact-shared/internationalization";
 import { stableJson } from "../authoring/canonical";
 import { SHOP_BRAND_VARIABLES } from "../authoring/registry";
-import { RecoveryTemplateFrozenBindingsSchema } from "@modainteract/moda-interact-shared/recovery-template-bindings";
+import {
+  hasOutreachCompositeBindings,
+  RecoveryTemplateFrozenBindingsSchema,
+} from "@modainteract/moda-interact-shared/recovery-template-bindings";
 import { templateHash } from "../authoring/identifiers";
 import type {
   BrandIndicator,
@@ -15,7 +18,7 @@ import { MAX_SELECTED_SHOPS } from "./types";
 export const LANGUAGES = [...MODA_SUPPORTED_LANGUAGE_TAGS];
 const ID = /^[a-zA-Z0-9_-]{1,191}$/;
 const BINDING =
-  /^(?:customer\.firstName|shop\.(?:name|categoryName|websiteUrl)|checkout\.(?:url|itemsSummary)|offer\.(?:code|description)|promotion\.(?:productName|productUrl|offerDescription|code)|shopBrand\.(?:brandName|logoUrl|logoAltText|logoWidth|logoHeight|squareLogoUrl|squareLogoAltText|coverImageUrl))$/;
+  /^(?:customer\.firstName|shop\.(?:name|categoryName|websiteUrl)|checkout\.(?:url|itemsSummary)|offer\.(?:code|codes|description)|promotion\.(?:productName|productUrl|offerDescription|code)|shopBrand\.(?:brandName|logoUrl|logoAltText|logoWidth|logoHeight|squareLogoUrl|squareLogoAltText|coverImageUrl))$/;
 
 export class PublicationError extends Error {
   constructor(
@@ -110,13 +113,13 @@ export function parseBindings(
   )
     return reject("CONTENT", "Unknown promotion target.");
   if (
-    v.headerMediaRole !== undefined &&
-    !["LOGO", "SQUARE_LOGO", "COVER_IMAGE", "CHECKOUT_PRODUCT"].includes(
-      String(v.headerMediaRole),
-    )
-  ) {
-    return reject("CONTENT", "Unknown IMAGE media role.");
-  }
+    v.headerMediaRole === "OUTREACH_COMPOSITE" &&
+    !hasOutreachCompositeBindings(v)
+  )
+    return reject(
+      "CONTENT",
+      "Composite IMAGE requires complete checkout details and clickable shop and checkout links in the BODY.",
+    );
   function positions(
     value: unknown,
     optional = false,
@@ -172,8 +175,7 @@ export function parseBindings(
     buttons,
     ...(v.headerMediaRole
       ? {
-          headerMediaRole: v.headerMediaRole as
-            "LOGO" | "SQUARE_LOGO" | "COVER_IMAGE" | "CHECKOUT_PRODUCT",
+          headerMediaRole: parsed.data.headerMediaRole!,
         }
       : {}),
     ...(v.promotionTarget

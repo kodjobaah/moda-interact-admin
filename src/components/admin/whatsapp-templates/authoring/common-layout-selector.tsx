@@ -68,9 +68,10 @@ export function CommonLayoutSelector({
       {draft.commonLayout && (
         <p className="text-sm text-slate-600">
           Review any existing inline checkout link or text header explicitly.
-          Use no header for TEXT fallback, or select a genuine logo for IMAGE.
-          Product images remain separate from the shop logo. Meta approval is
-          still required for the final composition.
+          Use no header for TEXT fallback, or select the outreach composite for
+          IMAGE: merchant identity, optional logo, and one product below. Both
+          clickable links must remain in the body. Meta approval is still
+          required for the final composition.
         </p>
       )}
       <label className="block text-sm">

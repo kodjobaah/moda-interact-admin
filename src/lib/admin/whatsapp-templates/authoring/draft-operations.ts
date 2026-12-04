@@ -185,7 +185,15 @@ export function draftWithRecoveryFormat(
   const next = structuredClone(draft);
   if (format === "TEXT") delete next.shopBrandMediaRole;
   else {
-    next.shopBrandMediaRole ??= "LOGO";
+    if (next.promotionTarget !== "ALTERNATIVE_PRODUCT") {
+      next.shopBrandMediaRole = "OUTREACH_COMPOSITE";
+      if (!next.footer.length)
+        next.footer = [{ type: "text", value: "Reply STOP to opt out." }];
+    } else {
+      if (next.shopBrandMediaRole === "OUTREACH_COMPOSITE")
+        delete next.shopBrandMediaRole;
+      next.shopBrandMediaRole ??= "LOGO";
+    }
     next.header = [];
   }
   return next;

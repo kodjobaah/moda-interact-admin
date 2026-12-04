@@ -158,7 +158,8 @@ export function TemplateAuthoringWorkspace({
             verifiedMedia={
               controller.draft.family === "META_RECOVERY" &&
               controller.draft.shopBrandMediaRole &&
-              controller.draft.shopBrandMediaRole !== "CHECKOUT_PRODUCT"
+              controller.draft.shopBrandMediaRole !== "CHECKOUT_PRODUCT" &&
+              controller.draft.shopBrandMediaRole !== "OUTREACH_COMPOSITE"
                 ? media.media?.roles[controller.draft.shopBrandMediaRole]
                 : undefined
             }
@@ -186,7 +187,8 @@ export function TemplateAuthoringWorkspace({
             verifiedMedia={
               controller.draft.family === "META_RECOVERY" &&
               controller.draft.shopBrandMediaRole &&
-              controller.draft.shopBrandMediaRole !== "CHECKOUT_PRODUCT"
+              controller.draft.shopBrandMediaRole !== "CHECKOUT_PRODUCT" &&
+              controller.draft.shopBrandMediaRole !== "OUTREACH_COMPOSITE"
                 ? media.media?.roles[controller.draft.shopBrandMediaRole]
                 : undefined
             }

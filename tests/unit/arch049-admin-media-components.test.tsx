@@ -154,3 +154,44 @@ test("media image component metadata and alt labels are accessible", () => {
   assert.match(markup, /alt="Processed cover image for shop.example.com"/);
   assert.match(markup, /JPEG/);
 });
+
+test("composite outreach is selectable for no-offer follow-up and previews links outside the illustration", () => {
+  const markup = renderToStaticMarkup(
+    <TemplateContentEditor
+      draft={newMetaDraft("FOLLOW_UP", "NO_OFFER")}
+      onChange={() => {}}
+      media={
+        {
+          media: null,
+          pending: false,
+          message: "",
+          load: async () => {},
+        } as any
+      }
+    />,
+  );
+  assert.match(markup, /value="OUTREACH_COMPOSITE"/);
+  const preview = renderToStaticMarkup(
+    <TemplateReadOnlyPreview
+      preview={{
+        family: "META_RECOVERY",
+        header: "",
+        body: "Basket: 1 Jacket. Shop: https://shop.example.com Checkout: https://shop.example.com/checkout/1",
+        footer: "Reply STOP to opt out.",
+        buttons: [],
+        headerMediaRole: "OUTREACH_COMPOSITE",
+      }}
+    />,
+  );
+  assert.match(preview, /One checkout product below the merchant header/);
+  assert.ok(!preview.includes("<img"));
+  const endOfImage = preview.indexOf("</figure>");
+  assert.ok(endOfImage > 0);
+  assert.ok(
+    preview.indexOf("https://shop.example.com", endOfImage) > endOfImage,
+  );
+  assert.ok(
+    preview.indexOf("https://shop.example.com/checkout/1", endOfImage) >
+      endOfImage,
+  );
+});
