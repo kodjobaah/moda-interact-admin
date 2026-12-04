@@ -45,7 +45,18 @@ export function newMetaDraft(
         : [
             { type: "text" as const, value: ", your checkout at " },
             { type: "variable" as const, name: "shop.name" as const },
-            { type: "text" as const, value: " is waiting for you." },
+            {
+              type: "text" as const,
+              value: " is waiting for you.\n\nOriginal abandoned basket: ",
+            },
+            {
+              type: "variable" as const,
+              name: "checkout.itemsSummary" as const,
+            },
+            {
+              type: "text" as const,
+              value: ". Return to your checkout when ready.",
+            },
           ]),
     ],
     footer: [],

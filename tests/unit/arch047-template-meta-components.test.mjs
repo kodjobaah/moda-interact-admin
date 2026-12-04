@@ -53,7 +53,7 @@ test("provider drift contract stays browser-safe and server DTO reuses the exist
   );
   assert.match(contracts, /expectedProviderContentHash: string \| null/);
   const status = source("src/lib/admin/whatsapp-templates/meta/status.ts");
-  assert.match(status, /observedMetaContentHash, parseComponents/);
-  assert.match(status, /expectedProviderContentHash\(row.componentsSnapshot\)/);
+  assert.match(status, /observedMetaContentHash,\s*parseComponents/);
+  assert.match(status, /expectedProviderContentHash\(\s*row\.componentsSnapshot,?\s*\)/);
   assert.ok(!status.includes("createHash("));
 });

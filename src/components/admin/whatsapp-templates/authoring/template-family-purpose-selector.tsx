@@ -4,10 +4,8 @@ import {
   MERCHANT_PRICING_LOCALES,
   MERCHANT_PRICING_LOCALE_LABELS,
 } from "@/lib/admin/merchant-pricing-locales";
-import { eligibleVariables } from "@/lib/admin/whatsapp-templates/authoring/registry";
 import {
   ensureInitialBasketSummary,
-  removeInitialBasketSummary,
   setWrapperAudience,
 } from "@/lib/admin/whatsapp-templates/authoring/draft-operations";
 import type {
@@ -65,12 +63,7 @@ export function TemplateFamilyPurposeSelector({
               onChange={(e) => {
                 const stage = e.target.value as RecoveryStage;
                 const next = { ...draft, stage };
-                const body =
-                  stage === "INITIAL"
-                    ? ensureInitialBasketSummary(draft.body)
-                    : eligibleVariables(next).includes("checkout.itemsSummary")
-                      ? draft.body
-                      : removeInitialBasketSummary(draft.body);
+                const body = ensureInitialBasketSummary(draft.body);
                 onChange({ ...next, body });
               }}
             >
@@ -96,10 +89,7 @@ export function TemplateFamilyPurposeSelector({
                 };
                 onChange({
                   ...next,
-                  body:
-                    draft.stage === "INITIAL"
-                      ? ensureInitialBasketSummary(draft.body)
-                      : draft.body,
+                  body: ensureInitialBasketSummary(draft.body),
                 });
               }}
             >
@@ -119,10 +109,7 @@ export function TemplateFamilyPurposeSelector({
                   onChange({
                     ...draft,
                     promotionTarget: e.target.value as PromotionTarget,
-                    body:
-                      draft.stage === "INITIAL"
-                        ? ensureInitialBasketSummary(draft.body)
-                        : draft.body,
+                    body: ensureInitialBasketSummary(draft.body),
                   })
                 }
               >

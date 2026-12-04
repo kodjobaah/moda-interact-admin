@@ -43,7 +43,7 @@ test("one publication workspace exposes both scopes and retains the defaults ove
   assert.match(scope, /Future shops only/);
   assert.match(
     scope,
-    /Future inheritance is currently implemented for Shopify/,
+    /Future inheritance\s+is currently implemented for Shopify/,
   );
   assert.match(
     read(`${publishing}/publication-override-confirmation.tsx`),
@@ -80,7 +80,7 @@ test("one server mutation uses session actor, same default checks and structured
   assert.match(unified, /TransactionIsolationLevel.Serializable/);
   assert.match(
     unified,
-    /persistVerifiedDefault[\s\S]*createConfirmedOperation\(tx/,
+    /persistVerifiedDefault[\s\S]*createConfirmedOperation\(\s*tx/,
   );
   assert.doesNotMatch(
     service,
@@ -110,6 +110,6 @@ test("review screen offers guarded lifecycle synchronisation and a direct next s
   );
   assert.match(
     action,
-    /logger.error\("admin.whatsapp_translation_status.failed", \{ definitionId, error \}\)/,
+    /logger\.error\("admin\.whatsapp_translation_status\.failed",\s*\{\s*definitionId,\s*error,?\s*\},?\s*\)/,
   );
 });

@@ -56,6 +56,7 @@ export function useTemplateAuthoringDraft(
   const checked = useMemo(() => {
     const value = validateTemplateAst(draft, {
       requireInitialReply: true,
+      requireFollowUpBasket: true,
       contentLanguageTag: "en",
     });
     if (!value.ok) return value;

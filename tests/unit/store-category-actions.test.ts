@@ -96,7 +96,7 @@ test("category creation persists cross-platform reference taxonomy metadata", ()
   );
   assert.match(
     catalogueSource,
-    /referenceTaxonomyCategoryFullName: input\.category\.referenceTaxonomy\.fullName/,
+    /referenceTaxonomyCategoryFullName:\s*input\.category\.referenceTaxonomy\.fullName/,
   );
   assert.match(
     catalogueSource,
@@ -117,6 +117,6 @@ test("atomic Store Category creation revalidates the top-level taxonomy invarian
   assert.match(actionSource, /category\.parentId !== null/);
   assert.match(
     actionSource,
-    /await assertTopLevelStoreCategoryReference\(input\.category\.referenceTaxonomy\)/,
+    /await assertTopLevelStoreCategoryReference\(\s*input\.category\.referenceTaxonomy,?\s*\)/,
   );
 });

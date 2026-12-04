@@ -544,6 +544,11 @@ test("valid authoring hook uses the compiled common BODY preview rather than the
         },
       },
       "@/lib/admin/whatsapp-templates/authoring/validation": validation,
+      "@/lib/admin/whatsapp-templates/workflow/contracts": {
+        workflowHref() {
+          throw new Error("No navigation in preview test");
+        },
+      },
     },
     { workspaceRoot: process.cwd() },
   ) as { useTemplateAuthoringDraft(source: unknown): unknown };
@@ -593,6 +598,11 @@ test("cloning an old invalid common source retains its body and becomes valid on
       "@/lib/admin/whatsapp-templates/authoring/compiler": compiler,
       "@/lib/admin/whatsapp-templates/authoring/preview": previewFunctions,
       "@/lib/admin/whatsapp-templates/authoring/validation": validation,
+      "@/lib/admin/whatsapp-templates/workflow/contracts": {
+        workflowHref() {
+          throw new Error("No navigation in preview test");
+        },
+      },
     },
     { workspaceRoot: process.cwd() },
   ) as { useTemplateAuthoringDraft(source: unknown): unknown };

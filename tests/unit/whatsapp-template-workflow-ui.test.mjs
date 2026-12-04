@@ -46,7 +46,7 @@ test("bulk review is explicit and binds each candidate; combined publication ack
     components + "workflow/consolidated-translation-review.tsx",
   );
   assert.match(review, /I have reviewed the selected translations/);
-  assert.match(review, /!valid\|\|!ack/);
+  assert.match(review, /!valid\s*\|\|\s*!ack/);
   assert.match(review, /contentHash: locale\.contentHash/);
   const service = read(lib + "compilation/service.ts");
   assert.match(

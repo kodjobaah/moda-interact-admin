@@ -27,7 +27,11 @@ const enumMember = (v: unknown, choices: readonly string[]): v is string =>
 
 export function validateTemplateStructure(
   raw: unknown,
-  options: { contentLanguageTag?: string; requireInitialReply?: boolean } = {},
+  options: {
+    contentLanguageTag?: string;
+    requireInitialReply?: boolean;
+    requireFollowUpBasket?: boolean;
+  } = {},
 ): { ok: true; value: TemplateAst } | { ok: false; issues: AuthoringIssue[] } {
   const issues: AuthoringIssue[] = [];
   const fail = (path: string, message: string) =>
@@ -403,6 +407,17 @@ export function validateTemplateStructure(
         (n): n is Record<string, unknown> => object(n) && n.type === "variable",
       )
       .map((n) => n.name);
+    if (
+      raw.stage === "FOLLOW_UP" &&
+      options.requireFollowUpBasket &&
+      bodyVariables.filter((variable) => variable === "checkout.itemsSummary")
+        .length !== 1
+    ) {
+      fail(
+        "body",
+        "Follow-up recovery copy must include exactly one checkout.itemsSummary binding in its visible body.",
+      );
+    }
     if (raw.stage === "INITIAL" && options.requireInitialReply) {
       if (
         bodyVariables.filter((variable) => variable === "checkout.itemsSummary")
@@ -602,7 +617,11 @@ export function validateTemplateStructure(
 /** New authoring/reconstruction admission always validates the final provider BODY. */
 export function validateTemplateAst(
   raw: unknown,
-  options: { contentLanguageTag?: string; requireInitialReply?: boolean } = {},
+  options: {
+    contentLanguageTag?: string;
+    requireInitialReply?: boolean;
+    requireFollowUpBasket?: boolean;
+  } = {},
 ): ReturnType<typeof validateTemplateStructure> {
   const checked = validateTemplateStructure(raw, options);
   if (!checked.ok) return checked;

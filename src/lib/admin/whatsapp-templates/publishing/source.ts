@@ -105,15 +105,18 @@ export async function approvedSource(
   const authoring = (english as { authoring: Record<string, unknown> })
     .authoring;
   const prepared = (english as { prepared: Record<string, unknown> }).prepared;
-  if (definition.purpose === "INITIAL") {
+  if (definition.purpose === "INITIAL" || definition.purpose === "FOLLOW_UP") {
     const compliant = validateTemplateStructure(authoring, {
       requireInitialReply: true,
+      requireFollowUpBasket: true,
       contentLanguageTag: "en",
     });
     if (!compliant.ok)
       return reject(
         "CONTENT",
-        "Initial outreach requires the current merchant-name and contextual Reply revision.",
+        definition.purpose === "INITIAL"
+          ? "Initial outreach requires the current merchant-name and contextual Reply revision."
+          : "Follow-up outreach requires exactly one checkout basket summary in the body.",
       );
   }
   const bindings = prepared?.parameterBindings as
@@ -186,7 +189,7 @@ export async function approvedSource(
         `Immutable registration snapshot failed for ${tag}.`,
       );
     }
-    if (definition.purpose === "INITIAL") {
+    if (definition.purpose === "INITIAL" || definition.purpose === "FOLLOW_UP") {
       const localeRecord = locale.localeAst;
       const localeAuthoring =
         localeRecord &&
@@ -197,12 +200,15 @@ export async function approvedSource(
           : null;
       const compliant = validateTemplateStructure(localeAuthoring, {
         requireInitialReply: true,
+        requireFollowUpBasket: true,
         contentLanguageTag: tag,
       });
       if (!compliant.ok)
         return reject(
           "CONTENT",
-          `Initial recovery semantics are incomplete for ${tag}.`,
+          definition.purpose === "INITIAL"
+            ? `Initial recovery semantics are incomplete for ${tag}.`
+            : `Follow-up checkout basket summary is incomplete for ${tag}.`,
         );
     }
     if (

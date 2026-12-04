@@ -13,7 +13,7 @@ test("reviewed layout choices identify dates and active revision, and clones pre
   assert.match(selector, /applyCommonLayoutChoice/);
   assert.match(
     read(`${components}/authoring/template-authoring-workspace.tsx`),
-    /commonLayouts.find\(layout => layout.active\)/,
+    /commonLayouts\.find\(\(layout\) => layout\.active\)/,
   );
   assert.match(
     read(`${components}/authoring/use-template-authoring-draft.ts`),
@@ -51,11 +51,11 @@ test("publication diagnostics identify selected source and expose a direct clone
 
 test("catalogue labels references as advisory and review links to real translation requests", () => {
   const catalogue = read(`${components}/authoring/template-catalogue.tsx`);
-  assert.match(catalogue, /Layout references are advisory/);
+  assert.match(catalogue, /Layout\s+references are advisory/);
   assert.match(catalogue, /Active layout · 20\/20 linked/);
   assert.match(
     read(`${components}/compilation/translation-review-workspace.tsx`),
-    /\/translations`\}[\s\S]*Start translations/,
+    /\/translations`\s*\}[\s\S]*Start translations/,
   );
 });
 
@@ -65,7 +65,7 @@ test("coordinated review and transaction cover all configured defaults, not just
   assert.match(panel, /defaultReplacements/);
   assert.match(
     panel,
-    /options.defaults.some\(slot=>!chosenDefaults\[slot.id\]\)/,
+    /options\.defaults\.some\(\(slot\)\s*=>\s*!chosenDefaults\[slot\.id\]\)/,
   );
   assert.match(
     read(`${lib}/common-activation/preview.ts`),
@@ -76,11 +76,10 @@ test("coordinated review and transaction cover all configured defaults, not just
     service,
     /WhatsAppRecoveryTemplateDefault" ORDER BY "id" LIMIT 13 FOR UPDATE/,
   );
-  assert.ok(
-    service.indexOf("await persistDefaultReplacements") <
-      service.indexOf(
-        "const activated=await activateConversationWrapperInTransaction",
-      ),
+  const persist = service.indexOf("await persistDefaultReplacements");
+  const activate = service.search(
+    /const activated\s*=\s*await activateConversationWrapperInTransaction/,
   );
+  assert.ok(persist >= 0 && activate > persist);
   assert.match(service, /TransactionIsolationLevel.Serializable/);
 });

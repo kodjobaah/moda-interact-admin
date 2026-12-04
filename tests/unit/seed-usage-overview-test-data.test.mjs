@@ -13,7 +13,7 @@ const source = readFileSync(
   new URL("../../scripts/seed-usage-overview-test-data.mjs", import.meta.url),
   "utf8",
 )
-  .replace(/^import .*;\n/gm, "")
+  .replace(/^import\b[^;]*;\r?\n/gm, "")
   .replace(
     /^const prisma = new PrismaClient\(\);/m,
     "const prisma = globalThis.__prisma;",

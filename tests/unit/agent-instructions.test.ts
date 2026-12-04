@@ -385,7 +385,7 @@ test("allocates at most one locked draft and copies only published seed provenan
   );
   assert.match(
     serviceSource,
-    /const existingDraft = uniqueDraft\(lockedRevisions\.filter\(\(revision\) => !isRoutingPromptRevision\(revision\)\)\)/,
+    /const existingDraft = uniqueDraft\(\s*lockedRevisions\.filter\(\(revision\) => !isRoutingPromptRevision\(revision\)\),?\s*\)/,
   );
   assert.match(
     serviceSource,
@@ -401,7 +401,7 @@ test("allocates at most one locked draft and copies only published seed provenan
 test("draft save is CAS-protected and publish hashes exact prompt text", () => {
   assert.match(
     serviceSource,
-    /status: "DRAFT", editVersion: mutation\.expectedEditVersion/,
+    /status: "DRAFT",\s*editVersion: mutation\.expectedEditVersion/,
   );
   assert.match(
     serviceSource,
@@ -409,7 +409,7 @@ test("draft save is CAS-protected and publish hashes exact prompt text", () => {
   );
   assert.match(
     serviceSource,
-    /createHash\("sha256"\)\.update\(revision\.promptText, "utf8"\)\.digest\("hex"\)/,
+    /createHash\("sha256"\)\s*\.update\(revision\.promptText, "utf8"\)\s*\.digest\("hex"\)/,
   );
   assert.match(serviceSource, /status: "PUBLISHED"[\s\S]*?contentHash:/);
   assert.match(
@@ -460,18 +460,19 @@ test("pending category publish promotes only its exact revision and retains the 
 test("historical activation is constrained to the selected scope and changes only the prompt pointer", () => {
   assert.match(
     serviceSource,
-    /revision\.prompt\.scope !== mutation\.scope \|\| revision\.prompt\.shopId !== mutation\.shopId/,
+    /revision\.prompt\.scope !== mutation\.scope \|\|\s*revision\.prompt\.shopId !== mutation\.shopId/,
   );
   assert.match(
     serviceSource,
-    /activePromptRevisionId: input\.revisionId, promptEditVersion: \{ increment: 1 \}/,
+    /activePromptRevisionId: input\.revisionId,\s*promptEditVersion: \{ increment: 1 \}/,
   );
   const activationStart = serviceSource.indexOf(
     'if (mutation.kind === "activate")',
   );
-  const activationEnd = serviceSource.indexOf(
-    "if (revision.editVersion !== mutation.expectedRevisionEditVersion",
+  const activationEnd = serviceSource.search(
+    /if \(\s*revision\.editVersion !== mutation\.expectedRevisionEditVersion/,
   );
+  assert.ok(activationStart >= 0 && activationEnd > activationStart);
   assert.doesNotMatch(
     serviceSource.slice(activationStart, activationEnd),
     /activeCategoryId:/,
@@ -483,7 +484,7 @@ test("protected page and navigation expose the Agent Instructions workflow", () 
   assert.match(routeSource, /getAgentInstructionsData/);
   assert.match(
     routeSource,
-    /initialTab=\{params\.tab === "shop" \|\| params\.shop \? "shop" : "platform"\}/,
+    /initialTab=\{\s*params\.tab === "shop" \|\| params\.shop \? "shop" : "platform"\s*\}/,
   );
   assert.match(sidebarSource, /href="\/system-controls\/agent-instructions"/);
   assert.match(sidebarSource, /Agent Instructions/);
@@ -536,7 +537,7 @@ test("Agent Instructions explains draft dirty state and publish readiness", () =
   );
   assert.match(
     consoleSource,
-    /const canPublish = hasPrompt && !hasUnsavedChanges && !saving && !publishing && !publishConflict/,
+    /const canPublish =\s*hasPrompt &&\s*!hasUnsavedChanges &&\s*!saving &&\s*!publishing &&\s*!publishConflict/,
   );
   assert.match(consoleSource, /● Unsaved changes/);
   assert.match(consoleSource, /✓ Draft saved/);
@@ -549,7 +550,7 @@ test("Agent Instructions explains draft dirty state and publish readiness", () =
   // A server refresh after saving must not remount the editor and mark it dirty again.
   assert.match(
     consoleSource,
-    /name="expectedEditVersion" value=\{draft\.editVersion\}/,
+    /name="expectedEditVersion"\s+value=\{draft\.editVersion\}/,
   );
   assert.match(
     consoleSource,

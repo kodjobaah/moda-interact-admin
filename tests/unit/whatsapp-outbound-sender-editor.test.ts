@@ -30,7 +30,7 @@ test("configured WhatsApp sender exposes only account credentials; stored contra
     editor,
     /const fields = secretEditorFields\(contract, status\.configured\)/,
   );
-  assert.match(editor, /fields\.map\(\(field\) => <div/);
+  assert.match(editor, /fields\.map\(\(field\) =>\s*\(?\s*<div/);
   assert.match(editor, /values: submitted/);
 });
 

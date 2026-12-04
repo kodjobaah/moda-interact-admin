@@ -7,7 +7,7 @@ test("Auth.js uses a lazy async request-time factory, not credentials at module 
   const auth = src("src/auth.ts");
   assert.match(auth, /NextAuth\(async \(\) =>/);
   assert.match(auth, /await resolveAdminAuthCredentials\(\)/);
-  assert.match(auth, /Google\(\{ clientId: credentials\.googleClientId/);
+  assert.match(auth, /Google\(\{\s*clientId: credentials\.googleClientId/);
   assert.doesNotMatch(auth, /providers:\s*\[Google\]/);
 });
 test("login and principal resolution validate only routing before lazy auth config", () => {

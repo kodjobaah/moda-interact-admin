@@ -1,4 +1,5 @@
 import { layoutAst } from "../fixtures/arch075-common-layout";
+import { RECOVERY_SCENARIOS } from "../../src/lib/admin/whatsapp-templates/authoring/scenarios.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -50,7 +51,7 @@ test("all six Meta purposes are valid and typed variables are specific to offer 
       assert.equal(compileTemplateAst(draft).family, "META_RECOVERY");
       assert.equal(
         eligibleVariables(draft).includes("checkout.itemsSummary"),
-        stage === "INITIAL",
+        true,
       );
       assert.equal(
         eligibleVariables(draft).includes("offer.code"),
@@ -60,6 +61,42 @@ test("all six Meta purposes are valid and typed variables are specific to offer 
         eligibleVariables(draft).includes("offer.description"),
         offer !== "NO_OFFER",
       );
+    }
+  }
+});
+
+test("new follow-up drafts and reviewed scenarios require exactly one basket summary", () => {
+  const drafts = [
+    ...(["NO_OFFER", "CODE_OFFER", "AUTOMATIC_OFFER"] as const).map(
+      (offer) => newMetaDraft("FOLLOW_UP", offer),
+    ),
+    ...RECOVERY_SCENARIOS.filter(({ draft }) => draft.stage === "FOLLOW_UP").map(
+      ({ draft }) => draft,
+    ),
+  ];
+  for (const draft of drafts) {
+    const options = { requireFollowUpBasket: true };
+    assert.equal(validateTemplateAst(draft, options).ok, true, draft.offerType);
+    const withoutSummary = draft.body.filter(
+      (node) => node.type !== "variable" || node.name !== "checkout.itemsSummary",
+    );
+    for (const body of [
+      withoutSummary,
+      [
+        ...draft.body,
+        { type: "text" as const, value: "Basket: " },
+        { type: "variable" as const, name: "checkout.itemsSummary" as const },
+        { type: "text" as const, value: "." },
+      ],
+    ]) {
+      const rejected = validateTemplateAst({ ...draft, body }, options);
+      assert.equal(rejected.ok, false);
+      if (!rejected.ok)
+        assert.ok(
+          rejected.issues.some((issue) =>
+            issue.message.includes("exactly one checkout.itemsSummary"),
+          ),
+        );
     }
   }
 });

@@ -31,6 +31,7 @@ import { renderWrapperPreview } from "../../src/lib/admin/whatsapp-templates/wra
 import { saveEnglishTemplate } from "../../src/lib/admin/whatsapp-templates/authoring/service.ts";
 import { wrapperRow, FIXTURE_ID } from "../fixtures/arch047-wrapper-fixture.ts";
 import { compilationFixture } from "../fixtures/arch047-translation-fixture.ts";
+import { layoutAst } from "../fixtures/arch075-common-layout.ts";
 
 const binding = ConversationProductImageBindingSchema.parse({
   variable: "response.productImage",
@@ -181,7 +182,11 @@ test("cloning and compilation preserve binding and change both source/prepared h
     assert.equal(validateTemplateAst(next).ok, audience !== "SHARED");
     if (audience === "SHARED") {
       next.compositeProfile = newWrapperDraft("SHARED").compositeProfile;
-      assert.equal(validateTemplateAst(next).ok, true);
+      // The profile alone cannot supply the mandatory shop/checkout bindings.
+      assert.equal(validateTemplateAst(next).ok, false);
+      const common = layoutAst();
+      assert.equal(validateTemplateAst(common).ok, true);
+      assert.equal(Object.hasOwn(common, "productImage"), false);
     }
     assert.equal(
       Object.hasOwn(setWrapperProductImage(next, true), "productImage"),

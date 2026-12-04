@@ -49,6 +49,7 @@ export async function saveEnglishTemplate(
   }
   const validated = validateTemplateAst(input.draft, {
     requireInitialReply: true,
+    requireFollowUpBasket: true,
     contentLanguageTag: "en",
   });
   if (!validated.ok)

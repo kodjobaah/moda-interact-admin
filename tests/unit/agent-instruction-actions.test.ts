@@ -50,7 +50,7 @@ test("mutation parser bounds reasons and versions and supports only explicit lif
 test("the only prompt text mutation is the bounded CAS draft update", () => {
   assert.match(
     actionSource,
-    /const promptText = validatePromptText\(String\(formData\.get\("promptText"\) \?\? ""\)\)/,
+    /const promptText = validatePromptText\(\s*String\(formData\.get\("promptText"\) \?\? ""\),?\s*\)/,
   );
   assert.match(
     actionSource,
@@ -62,7 +62,7 @@ test("the only prompt text mutation is the bounded CAS draft update", () => {
   );
   assert.match(
     actionSource,
-    /validatePromptText\(String\(formData\.get\("promptText"\) \?\? ""\)\)/,
+    /validatePromptText\(\s*String\(formData\.get\("promptText"\) \?\? ""\),?\s*\)/,
   );
 });
 
@@ -77,7 +77,7 @@ test("oversized prompt text is rejected before admin/database work and matches t
   );
   assert.match(
     actionSource,
-    /validatePromptText\(String\(formData\.get\("promptText"\) \?\? ""\)\)/,
+    /validatePromptText\(\s*String\(formData\.get\("promptText"\) \?\? ""\),?\s*\)/,
   );
   assert.match(consoleSource, /maxLength=\{32_000\}/);
 });

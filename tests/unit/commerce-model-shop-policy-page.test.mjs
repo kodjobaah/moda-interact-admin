@@ -39,6 +39,11 @@ function setup(role) {
       getTenantDetail: async (id) => ({ id }),
     },
     "@/lib/admin/billing": {},
+    "@/lib/admin/recovery-delivery-reader": {
+      readAdminRecoveryDelivery: async () => {
+        throw new Error("Unexpected recovery delivery read");
+      },
+    },
     "@/lib/admin/human-messaging": {
       getHumanMessagingDashboard: async () => {
         throw new Error("Unexpected human messaging read");

@@ -192,11 +192,17 @@ test("source, prepared and output hash drift and malformed snapshot remain rejec
   );
 });
 
-test("legacy name and checkout bindings keep their existing marker bytes without website", () => {
+test("common layout requires website; generic wrappers retain name and checkout marker bytes", () => {
   const english = layoutAst();
   english.header = english.header.filter(
     (node) => node.type !== "variable" || node.name !== "shop.websiteUrl",
   );
+  assert.throws(
+    () => makeImmutableAuthoringRecord(english),
+    /must bind shop.websiteUrl exactly once/,
+  );
+  english.audience = "AI";
+  delete english.compositeProfile;
   const record = makeImmutableAuthoringRecord(english);
   const snapshot = makeTranslationSourceSnapshot({
     definitionId,

@@ -1,23 +1,40 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 
 const read = (path) =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
 function checkFieldEnvironment(source, fieldExpression, ...names) {
-  const line = source
-    .split("\n")
-    .find((entry) => entry.includes(fieldExpression));
-  assert.ok(line, `Missing field ${fieldExpression}`);
-  assert.match(
-    line,
-    /withEnvironmentReference\(/,
-    `Missing environment help for ${fieldExpression}`,
+  const tree = ts.createSourceFile(
+    "contracts.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
   );
+  const matchingCalls = [];
+  function visit(node) {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.getText(tree) === "withEnvironmentReference" &&
+      node.arguments[0]?.getText(tree).startsWith(fieldExpression)
+    )
+      matchingCalls.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  assert.equal(
+    matchingCalls.length,
+    1,
+    `Expected one environment binding for ${fieldExpression}`,
+  );
+  const variables = matchingCalls[0].arguments
+    .slice(1)
+    .map((arg) => (ts.isStringLiteral(arg) ? arg.text : null));
   for (const name of names)
     assert.ok(
-      line.includes(`"${name}"`),
+      variables.includes(name),
       `Missing ${name} for ${fieldExpression}`,
     );
 }
@@ -94,5 +111,5 @@ test("Environment references are displayed through the existing field-descriptio
   const field = read(
     "src/components/admin/platform-configuration/configuration-field.tsx",
   );
-  assert.match(field, />\{field\.description\}<\/p>/);
+  assert.match(field, />\s*\{field\.description\}\s*<\/p>/);
 });

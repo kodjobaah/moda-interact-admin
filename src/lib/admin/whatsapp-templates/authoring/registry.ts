@@ -127,7 +127,7 @@ export function eligibleVariables(draft: TemplateAst): SemanticVariable[] {
     "shop.websiteUrl",
     "checkout.url",
     ...(draft.family === "META_RECOVERY" ? ["shop.categoryName" as const] : []),
-    ...(draft.family === "META_RECOVERY" && draft.stage === "INITIAL"
+    ...(draft.family === "META_RECOVERY"
       ? ["checkout.itemsSummary" as const]
       : []),
     ...SHOP_BRAND_VARIABLES,
@@ -147,9 +147,6 @@ export function eligibleVariables(draft: TemplateAst): SemanticVariable[] {
     ];
   return [
     ...base,
-    ...(draft.promotionTarget && draft.stage !== "INITIAL"
-      ? ["checkout.itemsSummary" as const]
-      : []),
     ...(draft.offerType === "AUTOMATIC_OFFER"
       ? []
       : [

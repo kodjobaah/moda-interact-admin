@@ -167,6 +167,14 @@ export const RECOVERY_SCENARIOS: ReadonlyArray<{
         },
         {
           type: "text",
+          value: ".\n\nOriginal abandoned basket: ",
+        },
+        {
+          type: "variable",
+          name: "checkout.itemsSummary",
+        },
+        {
+          type: "text",
           value:
             ". You can return to it using the checkout link below.\n\nNeed help? Use WhatsApp's Reply option on this message, then type your question.",
         },

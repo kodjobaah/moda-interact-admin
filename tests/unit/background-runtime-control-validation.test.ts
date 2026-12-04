@@ -140,7 +140,7 @@ test("keeps existing bounds and renders an unbounded HTML input only for recover
   );
   assert.match(
     componentSource,
-    /type="number"[\s\S]*?min=\{field\.min \/ \(field\.displayMultiplier \?\? 1\)\}[\s\S]*?max=\{field\.max === null \? undefined : field\.max \/ \(field\.displayMultiplier \?\? 1\)\}[\s\S]*?step=\{runtimeFieldInputStep\(field\)\}/,
+    /type="number"[\s\S]*?min=\{field\.min \/ \(field\.displayMultiplier \?\? 1\)\}[\s\S]*?max=\{\s*field\.max === null\s*\?\s*undefined\s*:\s*field\.max \/ \(field\.displayMultiplier \?\? 1\)\s*\}[\s\S]*?step=\{runtimeFieldInputStep\(field\)\}/,
   );
   assert.match(
     componentSource,

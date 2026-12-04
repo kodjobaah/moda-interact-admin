@@ -30,8 +30,8 @@ test("registry drives navigation and dispatches policy and secret editors", () =
     /contracts\.find\(\(contract\) => contract\.key === key\)/,
   );
   assert.match(page, /<ConfigurationNavigation contracts=\{contracts\}/);
-  assert.match(page, /<ConfigurationEditor key=/);
-  assert.match(page, /<SecretConfigurationEditor key=/);
+  assert.match(page, /<ConfigurationEditor\s+key=/);
+  assert.match(page, /<SecretConfigurationEditor\s+key=/);
   assert.match(page, /const isSecret = selected\.kind === "secret"/);
   // Dev SUPER_ADMIN is able to use the same editor; the service still guards mutations.
   assert.doesNotMatch(
@@ -40,7 +40,7 @@ test("registry drives navigation and dispatches policy and secret editors", () =
   );
   assert.match(
     page,
-    /isSecret \? await secretConfigurationPageData\(key, params\.cursor\)/,
+    /isSecret\s*\?\s*await secretConfigurationPageData\(key, params\.cursor\)/,
   );
   assert.match(editor, /contract\.fields\.map/);
   assert.match(navigation, /contracts\.map/);
@@ -53,7 +53,7 @@ test("registry drives navigation and dispatches policy and secret editors", () =
 test("safe Save/Reset/Refresh, reason, conflicts, duplicate prevention and accessibility", () => {
   assert.match(editor, /processing\.current/);
   assert.match(editor, /window\.confirm/);
-  assert.match(editor, /type="button" onClick=\{refresh\}/);
+  assert.match(editor, /type="button"\s+onClick=\{refresh\}/);
   assert.match(editor, /contract\.canReset/);
   assert.match(editor, /snapshot\.version/);
   assert.match(editor, /result\.code === "CONFLICT"/);
