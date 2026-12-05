@@ -29,6 +29,7 @@ function setup(
     { react: h.react, "react/jsx-runtime": h.jsxRuntime },
   );
   const recoveryContract = { key: "commerce.recoveryExecution" };
+  const deliveryContract = { key: "recovery.deliveryContinuity" };
   const recovery = { snapshot: { version: 1 }, history: { entries: [] } };
   const pageModule = loadPolicyModule(
     "src/app/(protected)/system-controls/platform-policy/page.tsx",
@@ -37,20 +38,27 @@ function setup(
       "@/components/admin/platform-configuration/configuration-editor": {
         ConfigurationEditor: (props) =>
           h.jsxRuntime.jsx("section", {
-            "data-testid": "recovery-execution-policy",
+            "data-testid":
+              props.contract.key === deliveryContract.key
+                ? "delivery-continuity-policy"
+                : "recovery-execution-policy",
             ...props,
           }),
       },
       "@/components/admin/platform-configuration/configuration-history": {
         ConfigurationHistoryPanel: (props) =>
           h.jsxRuntime.jsx("section", {
-            "data-testid": "recovery-execution-history",
+            "data-testid":
+              props.keyName === deliveryContract.key
+                ? "delivery-continuity-history"
+                : "recovery-execution-history",
             ...props,
           }),
       },
       "@/lib/admin/platform-configuration/contracts": {
         PLATFORM_POLICY_REGISTRY: new Map([
           [recoveryContract.key, recoveryContract],
+          [deliveryContract.key, deliveryContract],
         ]),
         publicContracts: (registry) => [...registry.values()],
       },
@@ -138,6 +146,8 @@ for (const role of ["ADMIN", "SUPPORT"]) {
     assert.deepEqual(context.calls.recovery, []);
     assert.equal(byTestId(root, "recovery-execution-policy"), undefined);
     assert.equal(byTestId(root, "recovery-execution-history"), undefined);
+    assert.equal(byTestId(root, "delivery-continuity-policy"), undefined);
+    assert.equal(byTestId(root, "delivery-continuity-history"), undefined);
     assert.deepEqual(byTestId(root, "billing-policy")?.props.policy, {
       id: "billing-policy",
     });
@@ -151,7 +161,18 @@ test("SUPER_ADMIN can see billing plus LIVE policy/history, with correct paginat
   const root = await context.render();
   assert.equal(context.calls.billing, 1);
   assert.deepEqual(context.calls.commerce, [4]);
-  assert.deepEqual(context.calls.recovery, ["commerce.recoveryExecution"]);
+  assert.deepEqual(context.calls.recovery, [
+    "commerce.recoveryExecution",
+    "recovery.deliveryContinuity",
+  ]);
+  assert.equal(
+    byTestId(root, "delivery-continuity-policy")?.props.contract.key,
+    "recovery.deliveryContinuity",
+  );
+  assert.equal(
+    byTestId(root, "delivery-continuity-history")?.props.keyName,
+    "recovery.deliveryContinuity",
+  );
   assert.equal(
     byTestId(root, "recovery-execution-policy")?.props.contract.key,
     "commerce.recoveryExecution",

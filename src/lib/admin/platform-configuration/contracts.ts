@@ -123,6 +123,7 @@ const httpsUrl = (
 export const APPROVED_PREVIEW_SLOT_MS = 120_000;
 
 import { ROUTING_AGENT_CONTRACT } from "./routing-agent-contract";
+import { DELIVERY_CONTINUITY_CONTRACT } from "./delivery-continuity-contract";
 
 export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
   Object.freeze([
@@ -613,6 +614,7 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       },
     },
     ROUTING_AGENT_CONTRACT,
+    DELIVERY_CONTINUITY_CONTRACT,
   ]);
 
 /** Dependency injection here is for isolated tests only; production callers use the closed registry. */

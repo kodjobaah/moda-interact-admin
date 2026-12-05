@@ -35,6 +35,7 @@ export async function mutatePlatformConfigurationAction(
         ? await updatePlatformConfiguration(input)
         : await resetPlatformConfiguration(input);
     revalidatePath("/system-controls/platform-configuration");
+    revalidatePath("/system-controls/platform-policy");
     revalidatePath("/observability");
     return { ok: true, version: result.version };
   } catch (cause) {

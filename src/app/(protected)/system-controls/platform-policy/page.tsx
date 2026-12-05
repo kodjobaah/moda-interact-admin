@@ -28,18 +28,26 @@ export default async function PlatformPolicyPage({
   const principal = await requirePlatformAdminPage();
   const rawPage = (await searchParams).commerceHistoryPage ?? "0";
   const page = /^\d{1,4}$/.test(rawPage) ? Math.min(Number(rawPage), 1000) : 0;
-  const [policy, commercePolicy, recoveryExecution] = await Promise.all([
-    getPlatformBillingPolicy(),
-    principal.role === "SUPER_ADMIN"
-      ? getLivePlatformPolicyDashboard(page)
-      : null,
-    principal.role === "SUPER_ADMIN"
-      ? configurationPageData("commerce.recoveryExecution")
-      : null,
-  ]);
+  const [policy, commercePolicy, recoveryExecution, deliveryContinuity] =
+    await Promise.all([
+      getPlatformBillingPolicy(),
+      principal.role === "SUPER_ADMIN"
+        ? getLivePlatformPolicyDashboard(page)
+        : null,
+      principal.role === "SUPER_ADMIN"
+        ? configurationPageData("commerce.recoveryExecution")
+        : null,
+      principal.role === "SUPER_ADMIN"
+        ? configurationPageData("recovery.deliveryContinuity")
+        : null,
+    ]);
   const recoveryExecutionContract = publicContracts(
     PLATFORM_POLICY_REGISTRY,
   ).find((contract) => contract.key === "commerce.recoveryExecution");
+
+  const deliveryContinuityContract = publicContracts(
+    PLATFORM_POLICY_REGISTRY,
+  ).find((contract) => contract.key === "recovery.deliveryContinuity");
 
   let mcpDocument: McpExecutionPolicyDocument | null = null;
   let mcpError: string | null = null;
@@ -56,7 +64,25 @@ export default async function PlatformPolicyPage({
     <AdminShell active="platform-policy">
       <div className="flex-1 overflow-auto p-4 sm:p-8">
         <PlatformPolicyTabs
-          billing={<PlatformPolicyControls policy={policy} />}
+          billing={
+            <div className="space-y-6">
+              <PlatformPolicyControls policy={policy} />
+              {deliveryContinuity && deliveryContinuityContract && (
+                <>
+                  <ConfigurationEditor
+                    key={`recovery.deliveryContinuity:${deliveryContinuity.snapshot.version}`}
+                    contract={deliveryContinuityContract}
+                    snapshot={deliveryContinuity.snapshot}
+                  />
+                  <ConfigurationHistoryPanel
+                    history={deliveryContinuity.history}
+                    keyName="recovery.deliveryContinuity"
+                    secret={false}
+                  />
+                </>
+              )}
+            </div>
+          }
           mcp={
             principal.role === "SUPER_ADMIN" ? (
               <McpExecutionPolicyControls

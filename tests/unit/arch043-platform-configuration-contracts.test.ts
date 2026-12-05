@@ -48,6 +48,7 @@ test("production allowlist has canonical policy groups including preview storage
       "omini.moderation",
       "shopBrand.publicMedia",
       "recovery.routingAgent",
+      "recovery.deliveryContinuity",
     ],
   );
   assert.equal(
@@ -55,7 +56,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    50,
+    55,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
