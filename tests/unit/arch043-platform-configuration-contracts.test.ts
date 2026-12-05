@@ -56,7 +56,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    55,
+    57,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -234,4 +234,35 @@ test("only canonical configuration keys are accepted as policies", () => {
     validateConfiguration(extended.get("auth.test")!, { value: "anything" }).ok,
     false,
   );
+});
+
+test("existing delivery continuity revisions read with the new retry defaults", async () => {
+  const { readConfiguration } =
+    await import("../../src/lib/admin/platform-configuration/repository.ts");
+  const key = "recovery.deliveryContinuity";
+  const {
+    inboundReplyMaxDelayedRetries,
+    inboundReplyRetryDelayMs,
+    ...previousPolicy
+  } = registry.get(key)!.defaults!;
+  const stored = { ...previousPolicy, aiResponseRetryDelayMs: 45_000 };
+  const db = {
+    platformConfiguration: {
+      findUnique: async () => ({
+        value: stored,
+        version: 5,
+        updatedAt: new Date(),
+        updatedBy: "admin",
+      }),
+    },
+  };
+  const snapshot = await readConfiguration(db as never, "test", key, registry);
+  assert.equal(snapshot.invalidStoredValue, false);
+  assert.equal(snapshot.version, 5);
+  assert.deepEqual(snapshot.value, {
+    ...stored,
+    inboundReplyMaxDelayedRetries,
+    inboundReplyRetryDelayMs,
+  });
+  assert.equal(validateConfiguration(registry.get(key)!, stored).ok, false);
 });

@@ -4,6 +4,10 @@ import {
   ROUTING_AGENT_KEY,
   validateRoutingAgentPolicy,
 } from "./routing-agent-contract";
+import {
+  DELIVERY_CONTINUITY_KEY,
+  INBOUND_REPLY_RETRY_DEFAULTS,
+} from "./delivery-continuity-contract";
 import { ConfigurationError } from "./errors";
 
 /** Prisma models are supplied by the accepted ARCH-043-DATABASE-001 database submodule. */
@@ -56,13 +60,22 @@ export async function readConfiguration(
       invalidStoredValue: false,
     };
   const { validateConfiguration } = await import("./contracts");
-  const result = validateConfiguration(contract, row.value);
+  const storedValue = row.value;
+  // Existing saved revisions inherit only the newly introduced retry fields.
+  const policyValue =
+    key === DELIVERY_CONTINUITY_KEY &&
+    storedValue &&
+    typeof storedValue === "object" &&
+    !Array.isArray(storedValue)
+      ? { ...INBOUND_REPLY_RETRY_DEFAULTS, ...storedValue }
+      : storedValue;
+  const result = validateConfiguration(contract, policyValue);
   const safeRecord =
-    row.value &&
-    typeof row.value === "object" &&
-    !Array.isArray(row.value) &&
-    (row.value as Record<string, unknown>).kind !== "sealed"
-      ? (row.value as Record<string, unknown>)
+    policyValue &&
+    typeof policyValue === "object" &&
+    !Array.isArray(policyValue) &&
+    (policyValue as Record<string, unknown>).kind !== "sealed"
+      ? (policyValue as Record<string, unknown>)
       : {};
   const safePartial = Object.fromEntries(
     contract.fields.flatMap((field) => {

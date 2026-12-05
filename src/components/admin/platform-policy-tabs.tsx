@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 const tabs = [
   ["billing", "Recovery & billing"],
+  ["deliveryContinuity", "Recovery delivery continuity"],
   ["commerce", "Commerce execution"],
   ["mcp", "MCP service"],
 ] as const;
@@ -13,13 +14,23 @@ export function PlatformPolicyTabs({
   billing,
   commerce,
   mcp,
+  deliveryContinuity,
 }: {
   billing: ReactNode;
   commerce: ReactNode;
   mcp: ReactNode;
+  deliveryContinuity?: ReactNode;
 }) {
   const [active, setActive] = useState<Tab>("billing");
-  const panels: Record<Tab, ReactNode> = { billing, commerce, mcp };
+  const panels: Record<Tab, ReactNode> = {
+    billing,
+    commerce,
+    mcp,
+    deliveryContinuity,
+  };
+  const visibleTabs = deliveryContinuity
+    ? tabs
+    : tabs.filter(([key]) => key !== "deliveryContinuity");
   return (
     <div className="space-y-5">
       <div
@@ -27,7 +38,7 @@ export function PlatformPolicyTabs({
         aria-label="Platform policy sections"
         className="flex flex-wrap gap-2 border-b border-gray-200 pb-3"
       >
-        {tabs.map(([key, label]) => (
+        {visibleTabs.map(([key, label], index) => (
           <button
             key={key}
             type="button"
@@ -37,13 +48,42 @@ export function PlatformPolicyTabs({
             aria-selected={active === key}
             tabIndex={active === key ? 0 : -1}
             onClick={() => setActive(key)}
+            onKeyDown={(event) => {
+              const last = visibleTabs.length - 1;
+              let nextIndex: number;
+              switch (event.key) {
+                case "ArrowLeft":
+                  nextIndex = index === 0 ? last : index - 1;
+                  break;
+                case "ArrowRight":
+                  nextIndex = index === last ? 0 : index + 1;
+                  break;
+                case "Home":
+                  nextIndex = 0;
+                  break;
+                case "End":
+                  nextIndex = last;
+                  break;
+                default:
+                  return;
+              }
+              const next = visibleTabs[nextIndex];
+              if (!next) return;
+              event.preventDefault();
+              setActive(next[0]);
+              event.currentTarget.parentElement
+                ?.querySelector<HTMLButtonElement>(
+                  `#platform-policy-tab-${next[0]}`,
+                )
+                ?.focus();
+            }}
             className={`rounded-md px-4 py-2 text-sm font-semibold ${active === key ? "bg-[var(--brand-700)] text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
           >
             {label}
           </button>
         ))}
       </div>
-      {tabs.map(([key]) => (
+      {visibleTabs.map(([key]) => (
         <div
           key={key}
           role="tabpanel"

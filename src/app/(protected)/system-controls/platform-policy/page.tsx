@@ -64,24 +64,22 @@ export default async function PlatformPolicyPage({
     <AdminShell active="platform-policy">
       <div className="flex-1 overflow-auto p-4 sm:p-8">
         <PlatformPolicyTabs
-          billing={
-            <div className="space-y-6">
-              <PlatformPolicyControls policy={policy} />
-              {deliveryContinuity && deliveryContinuityContract && (
-                <>
-                  <ConfigurationEditor
-                    key={`recovery.deliveryContinuity:${deliveryContinuity.snapshot.version}`}
-                    contract={deliveryContinuityContract}
-                    snapshot={deliveryContinuity.snapshot}
-                  />
-                  <ConfigurationHistoryPanel
-                    history={deliveryContinuity.history}
-                    keyName="recovery.deliveryContinuity"
-                    secret={false}
-                  />
-                </>
-              )}
-            </div>
+          billing={<PlatformPolicyControls policy={policy} />}
+          deliveryContinuity={
+            deliveryContinuity && deliveryContinuityContract ? (
+              <div className="space-y-6">
+                <ConfigurationEditor
+                  key={`recovery.deliveryContinuity:${deliveryContinuity.snapshot.version}`}
+                  contract={deliveryContinuityContract}
+                  snapshot={deliveryContinuity.snapshot}
+                />
+                <ConfigurationHistoryPanel
+                  history={deliveryContinuity.history}
+                  keyName="recovery.deliveryContinuity"
+                  secret={false}
+                />
+              </div>
+            ) : null
           }
           mcp={
             principal.role === "SUPER_ADMIN" ? (

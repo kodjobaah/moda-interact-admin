@@ -181,6 +181,22 @@ test("SUPER_ADMIN can see billing plus LIVE policy/history, with correct paginat
     byTestId(root, "recovery-execution-history")?.props.keyName,
     "commerce.recoveryExecution",
   );
+  const deliveryTab = findElement(
+    root,
+    (node) => node.props.id === "platform-policy-tab-deliveryContinuity",
+  );
+  const deliveryPanel = findElement(
+    root,
+    (node) => node.props.id === "platform-policy-panel-deliveryContinuity",
+  );
+  const billingPanel = findElement(
+    root,
+    (node) => node.props.id === "platform-policy-panel-billing",
+  );
+  assert.equal(deliveryTab?.props["aria-controls"], deliveryPanel?.props.id);
+  assert.ok(byTestId(deliveryPanel, "delivery-continuity-policy"));
+  assert.ok(byTestId(deliveryPanel, "delivery-continuity-history"));
+  assert.equal(byTestId(billingPanel, "delivery-continuity-policy"), undefined);
   assert.ok(byTestId(root, "billing-policy"));
   assert.ok(byTestId(root, "mcp-platform-policy"));
   const livePolicy = byTestId(root, "live-platform-policy");
