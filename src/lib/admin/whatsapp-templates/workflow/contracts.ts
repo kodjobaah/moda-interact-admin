@@ -62,7 +62,7 @@ export function initialPublicationScope(
   if (value === "one") return { mode: "one", shopId: "" };
   if (value === "selected") return { mode: "selected", shopIds: [] };
   if (!defaultEligible) return { mode: "all" };
-  return { mode: value === "all_future" ? "all_future" : "future" };
+  return { mode: value === "future" ? "future" : "all_future" };
 }
 export function resumeStage(
   facts: RecoveryWorkflowFacts | undefined,

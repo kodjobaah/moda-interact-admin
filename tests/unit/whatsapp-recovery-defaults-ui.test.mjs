@@ -43,7 +43,7 @@ test("one publication workspace exposes both scopes and retains the defaults ove
   assert.match(scope, /Future shops only/);
   assert.match(
     scope,
-    /Future inheritance\s+is currently implemented for Shopify/,
+    /New Shopify and WooCommerce shops receive eligible\s+defaults during setup/,
   );
   assert.match(
     read(`${publishing}/publication-override-confirmation.tsx`),

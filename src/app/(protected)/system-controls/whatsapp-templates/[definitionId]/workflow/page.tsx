@@ -158,7 +158,7 @@ export default async function RecoveryWorkflowPage({
               : !facts.defaultDefinitionId
                 ? "No default configured for this purpose and format."
                 : facts.defaultDefinitionId === definitionId
-                  ? "This version is the configured default for future Shopify shops."
+                  ? "This version is the configured default for new Shopify and WooCommerce shops."
                   : "A different version is configured as the default."}
           </p>
           {overview.wabaId && (

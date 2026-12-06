@@ -27,8 +27,9 @@ export function RecoveryScenariosDashboard({
         <div>
           <h2 className="text-lg font-semibold">Recovery templates</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Configure a text fallback for each scenario. The worker can use the
-            image version when verified media is available.
+            New shops automatically receive eligible recovery defaults during
+            setup. Publish a version to all shops to update existing assignments
+            and set the default for new shops.
           </p>
           {!overview.wabaId && (
             <p className="mt-2 text-sm text-amber-800">
@@ -173,6 +174,14 @@ function TemplateCell({
     work && current && work.definitionId !== current.definitionId;
   const create = `${WORKFLOW_ROOT}?create=1&scenario=${scenario}&format=${format}`;
   const choice = current ?? work;
+  const canReviewRollout =
+    work &&
+    !work.retired &&
+    work.sourceMatchesActive &&
+    work.reviewedCount === 20 &&
+    work.approvedCount === 20;
+  const needsRolloutReview =
+    canReviewRollout && stageHint(work) === "Review publication";
   return (
     <td className="min-w-48 space-y-1.5 px-4 py-4">
       <p className="font-medium">
@@ -199,13 +208,21 @@ function TemplateCell({
       )}
       <Link
         className={`inline-block font-medium ${linkClass}`}
-        href={work ? workflowHref(work.definitionId) : (cloneText ?? create)}
+        href={
+          needsRolloutReview
+            ? workflowHref(work.definitionId, "publish", false, "all_future")
+            : work
+              ? workflowHref(work.definitionId)
+              : (cloneText ?? create)
+        }
       >
-        {work
-          ? stageHint(work)
-          : format === "IMAGE"
-            ? "Create image version"
-            : "Create text fallback"}
+        {needsRolloutReview
+          ? "Review rollout to all shops"
+          : work
+            ? stageHint(work)
+            : format === "IMAGE"
+              ? "Create image version"
+              : "Create text fallback"}
       </Link>
       {work && (
         <details>
@@ -245,45 +262,17 @@ function TemplateCell({
               <p>Publication {work.publicationStatus}</p>
             )}
             <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {!work.retired &&
-                work.sourceMatchesActive &&
-                work.approvedCount === 20 && (
-                  <>
-                    <Link
-                      className={linkClass}
-                      href={workflowHref(
-                        work.definitionId,
-                        "publish",
-                        false,
-                        "future",
-                      )}
-                    >
-                      Set or replace default
-                    </Link>
-                    <Link
-                      className={linkClass}
-                      href={workflowHref(
-                        work.definitionId,
-                        "publish",
-                        false,
-                        "one",
-                      )}
-                    >
-                      Assign to specific shops
-                    </Link>
-                  </>
-                )}
-              {hasReplacement && !current.retired && (
+              {canReviewRollout && !needsRolloutReview && (
                 <Link
                   className={linkClass}
                   href={workflowHref(
-                    current.definitionId,
+                    work.definitionId,
                     "publish",
                     false,
-                    "one",
+                    "all_future",
                   )}
                 >
-                  Assign current default to shops
+                  Review rollout to all shops
                 </Link>
               )}
               {cloneText && (

@@ -17,6 +17,8 @@ test("dashboard separates defaults from assigned versions and retains all four p
   assert.match(dashboard, /imageHeaderLabel\(choice.headerMediaRole\)/);
   assert.match(dashboard, /View shop assignments/);
   assert.match(dashboard, /Version history/);
+  assert.match(dashboard, /Review rollout to all shops/);
+  assert.doesNotMatch(dashboard, /Assign to specific shops/);
   const scope = read(components + "publishing/publication-scope-selector.tsx");
   for (const value of ["one", "selected", "all_future", "future"])
     assert.ok(scope.includes(`"${value}"`));

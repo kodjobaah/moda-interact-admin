@@ -71,8 +71,11 @@ test("resumption follows persisted progress, historical definitions cannot imply
   );
 });
 
-test("default-only is conservative; shop-only and explicit combined scopes remain distinct", () => {
+test("recovery publishing defaults to all shops and honours explicit scopes", () => {
   assert.deepEqual(initialPublicationScope(undefined, true), {
+    mode: "all_future",
+  });
+  assert.deepEqual(initialPublicationScope("future", true), {
     mode: "future",
   });
   assert.deepEqual(initialPublicationScope("one", true), {

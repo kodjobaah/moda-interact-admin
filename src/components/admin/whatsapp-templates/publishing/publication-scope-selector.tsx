@@ -39,7 +39,7 @@ export function PublicationScopeSelector({
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="sr-only">Shop scope</legend>
         {(defaultEligible
-          ? (["one", "selected", "all_future", "future"] as const)
+          ? (["all_future", "future", "one", "selected"] as const)
           : (["one", "selected", "all"] as const)
         ).map((mode) => (
           <label key={mode} className="flex items-center gap-2">
@@ -74,13 +74,12 @@ export function PublicationScopeSelector({
         <p className="text-sm text-slate-600">
           Sets the platform default for this format and publishes to the
           reviewed existing shops. Existing overrides require explicit
-          confirmation. Works even when there are no shops. Future inheritance
-          is currently implemented for Shopify.
+          confirmation. New Shopify and WooCommerce shops receive eligible
+          defaults during setup.
         </p>
       ) : scope.mode === "future" ? (
         <p className="text-sm text-slate-600">
-          Sets the default for future Shopify onboarding. Existing shop
-          assignments will not change. No existing shop is required.
+          Sets the default for new Shopify and WooCommerce shops during setup.
         </p>
       ) : scope.mode === "all" ? (
         <p className="text-sm text-slate-600">
