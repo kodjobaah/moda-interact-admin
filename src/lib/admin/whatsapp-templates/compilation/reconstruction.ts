@@ -2,6 +2,11 @@ import type { CommonRecoveryLayoutReference } from "@modainteract/moda-interact-
 import { requireCommonLayout } from "../authoring/common-layout";
 import { templateHash } from "../authoring/identifiers";
 import { validateTemplateAst } from "../authoring/validation";
+import {
+  containsRecoveryOptOutKeyword,
+  DEFAULT_RECOVERY_OPT_OUT,
+  localizedRecoveryOptOut,
+} from "../authoring/recovery-opt-out";
 import type { TemplateAst } from "../authoring/types";
 import type { CompilationCandidate } from "./contracts";
 import {
@@ -83,6 +88,21 @@ export function reconstructAndCompile(
       );
     }
     ast.commonLayout = ref;
+  }
+  // Repair the standard footer in completed model output before validation.
+  // Saved locale snapshots and custom opt-out instructions keep their own copy.
+  if (
+    ast.family === "META_RECOVERY" &&
+    ast.shopBrandMediaRole === "OUTREACH_COMPOSITE" &&
+    input.english.family === "META_RECOVERY" &&
+    input.english.footer.length === 1 &&
+    input.english.footer[0].type === "text" &&
+    input.english.footer[0].value === DEFAULT_RECOVERY_OPT_OUT &&
+    !ast.footer.some((node) => containsRecoveryOptOutKeyword(node.value))
+  ) {
+    ast.footer = [
+      { type: "text", value: localizedRecoveryOptOut(input.languageTag) },
+    ];
   }
   const validated = validateTemplateAst(ast, {
     requireInitialReply: true,

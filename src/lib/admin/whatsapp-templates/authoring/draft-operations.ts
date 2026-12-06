@@ -1,3 +1,4 @@
+import { DEFAULT_RECOVERY_OPT_OUT } from "./recovery-opt-out";
 import { COMPOSITE_PROFILE_DEFAULTS } from "./composite-profile";
 import { ConversationProductImageBindingSchema } from "@modainteract/moda-interact-shared/commerce/presentation";
 import type {
@@ -188,7 +189,7 @@ export function draftWithRecoveryFormat(
     if (next.promotionTarget !== "ALTERNATIVE_PRODUCT") {
       next.shopBrandMediaRole = "OUTREACH_COMPOSITE";
       if (!next.footer.length)
-        next.footer = [{ type: "text", value: "Reply STOP to opt out." }];
+        next.footer = [{ type: "text", value: DEFAULT_RECOVERY_OPT_OUT }];
     } else {
       if (next.shopBrandMediaRole === "OUTREACH_COMPOSITE")
         delete next.shopBrandMediaRole;

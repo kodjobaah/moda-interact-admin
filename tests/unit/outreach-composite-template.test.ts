@@ -169,6 +169,56 @@ for (const scenario of RECOVERY_SCENARIOS) {
   });
 }
 
+test("a completed composite translation that dropped STOP can be reviewed again", () => {
+  const scenario = RECOVERY_SCENARIOS.find(
+    (row) => row.id === "FOLLOW_UP_AUTOMATIC_OFFER",
+  );
+  const english = draftFor(scenario);
+  const sourceHash = templateHash(english);
+  const record = makeImmutableAuthoringRecord(english);
+  const snapshot = makeTranslationSourceSnapshot({
+    definitionId: id,
+    sourceLanguageTag: "en",
+    sourceHash,
+    englishLocaleAst: record,
+    englishContentHash: templateHash(record.prepared),
+  });
+  const expected: Record<string, string> = {
+    nb: "Svar STOP for å melde deg av.",
+    "pt-BR": "Responda STOP para parar de receber mensagens.",
+    sv: "Svara STOP för att avsluta prenumerationen.",
+  };
+  const segments = snapshot.segments.map(({ key, text }) => ({
+    key,
+    text: text.replaceAll("STOP", "STOPP"),
+  }));
+  const translated = { schemaVersion: 1, segments };
+  for (const languageTag of REVIEW_LANGUAGES.filter((tag) => tag !== "en")) {
+    const candidate = reconstructAndCompile({
+      english,
+      definitionId: id,
+      definitionSourceHash: sourceHash,
+      runSourceHash: sourceHash,
+      languageTag,
+      commonLayout: commonRef(languageTag),
+      snapshot,
+      translated,
+      outputContentHash: templateHash(translated),
+    });
+    const footer = candidate.record.authoring.footer[0];
+    assert.ok(footer.type === "text");
+    assert.match(footer.value, /\bSTOP\b/);
+    if (expected[languageTag])
+      assert.equal(footer.value, expected[languageTag]);
+    assert.ok(candidate.preview.body.includes(footer.value));
+    assert.deepEqual(
+      verifyFrozenTemplateProjection(candidate.record, candidate.contentHash),
+      candidate.record.prepared,
+    );
+  }
+  assert.equal(templateHash(english), sourceHash);
+});
+
 test("composite rejects missing layout, basket, opt-out, and hidden or duplicate links; legacy LOGO stays distinct", () => {
   const image = draftFor();
   const invalid: MetaTemplateAst[] = [

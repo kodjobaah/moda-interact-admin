@@ -7,6 +7,7 @@ import { requireCommonLayout } from "./common-layout";
 import { metaBodyIssues, projectMetaBody } from "./meta-body";
 import { eligibleHeaderVariables, eligibleVariables } from "./registry";
 import { splitInitialReplyBody } from "./initial-reply-instructions";
+import { containsRecoveryOptOutKeyword } from "./recovery-opt-out";
 import {
   hasOutreachCompositeBindings,
   RecoveryTemplateHeaderMediaRoleSchema,
@@ -322,7 +323,7 @@ export function validateTemplateStructure(
             object(node) &&
             node.type === "text" &&
             typeof node.value === "string" &&
-            /\bSTOP\b/i.test(node.value),
+            containsRecoveryOptOutKeyword(node.value),
         )
       )
         fail(

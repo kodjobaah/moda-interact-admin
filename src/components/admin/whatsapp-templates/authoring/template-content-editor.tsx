@@ -1,4 +1,5 @@
 "use client";
+import { DEFAULT_RECOVERY_OPT_OUT } from "@/lib/admin/whatsapp-templates/authoring/recovery-opt-out";
 import { standaloneInitialReplyText } from "@/lib/admin/whatsapp-templates/authoring/initial-reply-instructions";
 import {
   eligibleHeaderVariables,
@@ -120,7 +121,7 @@ export function TemplateContentEditor({
                   !draft.footer.length
                     ? {
                         footer: [
-                          { type: "text", value: "Reply STOP to opt out." },
+                          { type: "text", value: DEFAULT_RECOVERY_OPT_OUT },
                         ],
                       }
                     : {}),
