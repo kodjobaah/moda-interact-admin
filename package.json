@@ -59,6 +59,7 @@
     "test:arch049-admin-media:unit": "node scripts/test-unit.mjs tests/unit/arch049-admin-template-samples.test.ts tests/unit/arch049-admin-media-readiness.test.ts tests/unit/arch049-admin-media-reader.test.ts tests/unit/arch049-admin-media-compiler.test.ts tests/unit/arch049-admin-media-projection-vectors.test.ts tests/unit/arch049-admin-media-components.test.tsx && node --test tests/security/arch049-admin-media-sql.test.mjs",
     "test:arch049-admin-media:postgres": "npm run prisma:generate && node scripts/test-arch049-admin-media-postgres.mjs",
     "test:arch068-admin-authoring": "node scripts/test-arch068-admin-authoring.mjs",
+    "whatsapp:initialize-recovery-composites": "node scripts/initialize-recovery-composites.mjs",
     "whatsapp:initialize-conversation-wrapper": "node scripts/initialize-conversation-wrapper.mjs",
     "test:arch068-admin-initializer:unit": "node scripts/test-arch068-admin-authoring.mjs tests/unit/arch068-conversation-wrapper-initializer.test.ts",
     "test:arch068-admin-initializer:postgres": "npm run prisma:generate && node scripts/test-arch068-admin-initializer-postgres.mjs",

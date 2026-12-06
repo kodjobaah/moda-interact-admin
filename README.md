@@ -225,6 +225,30 @@ Run `npm run test:arch068-admin-authoring` for the deterministic contract and
 component checks. The runner bundles repository test modules to ESM while leaving
 npm packages external, so Shared is consumed via its published import exports.
 
+## Initialize recovery templates with composite image headers
+
+Use the target Admin deployment's database and environment configuration and an
+active `SUPER_ADMIN` email. Run the command in test or production.
+
+```bash
+npm run whatsapp:initialize-recovery-composites -- \
+  --environment=test --actor-admin-email=admin@example.com \
+  --dry-run --reason="Review recovery composite templates"
+```
+
+Omit `--scenario` to check all six recovery scenarios, or pass
+`--scenario=INITIAL_NO_OFFER` to focus on the initial reminder without an offer.
+The report lists existing versions, their saved status, their Admin workflow
+paths and whether their frozen English content matches the active layout.
+`REUSE` identifies a compatible saved version. `WOULD_CREATE` identifies a
+missing version. `BLOCKED` explains when the active reviewed SHARED layout or
+its composite profile is unavailable.
+
+Use `--apply` in place of `--dry-run` to create the missing English definitions
+from the standard recovery scenario drafts. Continue translation review, Meta
+approval and rollout through each returned workflow path. The initializer
+does not change the configured defaults or shop assignments.
+
 ## Initialize the structural AI conversation wrapper (ARCH-068)
 
 `whatsapp:initialize-conversation-wrapper` prepares the canonical AI-only wrapper:
