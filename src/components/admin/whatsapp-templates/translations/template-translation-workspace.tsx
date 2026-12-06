@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { workflowHref } from "@/lib/admin/whatsapp-templates/workflow/contracts";
+import {
+  WORKFLOW_ROOT,
+  workflowHref,
+} from "@/lib/admin/whatsapp-templates/workflow/contracts";
 
 import type { TranslationWorkspaceState } from "@/lib/admin/whatsapp-templates/translations/progress";
 import { useTemplateTranslationRun } from "./use-template-translation-run";
@@ -29,21 +32,25 @@ export function TemplateTranslationWorkspace({
         onRetry={controller.retry}
         onRefresh={controller.refresh}
       />
+      {controller.state.completed > 0 && (
+        <Link
+          className="inline-block rounded bg-blue-800 px-3 py-2 text-sm font-semibold text-white"
+          href={
+            integrated
+              ? workflowHref(initialState.definitionId, "translate", true)
+              : `${WORKFLOW_ROOT}/${encodeURIComponent(initialState.definitionId)}/review`
+          }
+        >
+          {controller.state.completed === controller.state.targets.length
+            ? "Review all translations"
+            : "Review available translations"}
+        </Link>
+      )}
       <TranslationLocaleStatusList
         targets={controller.state.targets}
         selected={controller.selected}
         onSelect={controller.setSelected}
       />
-      {integrated && controller.state.runId && (
-        <Link
-          className="inline-block rounded bg-blue-800 px-3 py-2 text-sm font-semibold text-white"
-          href={workflowHref(initialState.definitionId, "translate", true)}
-        >
-          {controller.state.completed === 19
-            ? "Review all translations"
-            : "Review available translations"}
-        </Link>
-      )}
       <p className="text-xs text-slate-500">
         {integrated
           ? "Save and start translations requests the run automatically. If a run has not been created, use the start control above."
