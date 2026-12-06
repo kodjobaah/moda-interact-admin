@@ -21,6 +21,7 @@ import { getTenantBillingControls } from "./billing-controls";
 import { effectiveRecoveryPolicy } from "./recovery-policy";
 import { readTenantOnboardingCompleted } from "./tenant-onboarding";
 import { readAdminDiscountCatalogue } from "./discount-catalogue";
+import { readConversationTemplatePreviews } from "./conversation-template-preview";
 
 const ACTIVE_RECOVERY_STATUSES: CheckoutRecoveryStatus[] = [
   CheckoutRecoveryStatus.DETECTED,
@@ -126,13 +127,18 @@ function normalizeLineItems(
   });
 }
 
-function mapMessage(message: ConversationMessage): RecoveryMessage {
+function mapMessage(
+  message: ConversationMessage,
+  previews: ReadonlyMap<string, string | null>,
+): RecoveryMessage {
   return {
     id: message.id,
     direction: message.direction,
     senderType: message.senderType,
     status: message.status,
-    content: message.content,
+    content: previews.has(message.id)
+      ? (previews.get(message.id) ?? null)
+      : message.content,
     createdAt: message.createdAt,
     sentAt: message.sentAt,
     deliveredAt: message.deliveredAt,
@@ -634,8 +640,12 @@ export async function getRecoveryDetail(input: {
       skip: (safeMessagePage - 1) * messagePageSize,
       take: messagePageSize,
     });
+    const previews = await readConversationTemplatePreviews(
+      prisma,
+      messageRows,
+    );
     messages = pageResult(
-      messageRows.map(mapMessage),
+      messageRows.map((message) => mapMessage(message, previews)),
       safeMessagePage,
       messagePageSize,
       messageCount,

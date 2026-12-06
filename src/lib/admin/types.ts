@@ -372,7 +372,7 @@ export type RecoveryMessage = {
   direction: string;
   senderType: string;
   status: string;
-  content: string;
+  content: string | null;
   createdAt: Date;
   sentAt: Date | null;
   deliveredAt: Date | null;

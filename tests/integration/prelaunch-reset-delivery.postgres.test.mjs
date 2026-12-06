@@ -135,7 +135,7 @@ async function fixture(platform, code) {
       failureCode: code,
     },
   });
-  return { shop, recovery, reservation, receipt };
+  return { shop, recovery, conversation, reservation, receipt };
 }
 
 function runRehearsal(shop, copyOnly, purge = false) {
@@ -168,6 +168,67 @@ function runRehearsal(shop, copyOnly, purge = false) {
   if (result.error) throw result.error;
   return result;
 }
+
+test("PostgreSQL: an admitted multipart root requires confirmed delivery of every part", async () => {
+  const { shop, conversation } = await fixture("SHOPIFY", "131026");
+  const root = await db.conversationMessage.create({
+    data: {
+      conversationId: conversation.id,
+      direction: "OUTBOUND",
+      senderType: "AGENT",
+      status: "READ",
+      content: "Disposable multipart response",
+      outboundPresentation: { kind: "RECOVERY_MULTIPART_PREPARATION" },
+      providerDispatchKey: `arch040-auto-${shop.id}`,
+      providerDispatchAdmittedAt: activityAt,
+      sentAt: activityAt,
+      deliveredAt: failedAt,
+      readAt: failedAt,
+    },
+  });
+  const inventory = async () =>
+    publicResetInventory(await readResetDeliveryScope(db, shop.id));
+  assert.equal((await inventory()).unresolvedProviderDispatches, 1);
+
+  const part = await db.conversationDeliveryPart.create({
+    data: {
+      messageId: root.id,
+      ordinal: 0,
+      role: "ANSWER",
+      payload: {},
+      payloadDigest: "a".repeat(64),
+      sourceIdentity: {},
+      deadlineAt: failedAt,
+      providerAccountId: "101",
+      providerPhoneNumberId: "202",
+      providerDispatchKey: `arch075-${root.id}`,
+      providerDispatchAdmittedAt: activityAt,
+      providerMessageId: `wamid-part-${root.id}`,
+      state: "READ",
+      deliveredAt: failedAt,
+      readAt: failedAt,
+    },
+  });
+  assert.equal((await inventory()).unresolvedProviderDispatches, 0);
+
+  await db.conversationMessage.update({
+    where: { id: root.id },
+    data: { outboundPresentation: { kind: "OTHER" } },
+  });
+  assert.equal((await inventory()).unresolvedProviderDispatches, 1);
+
+  await db.conversationMessage.update({
+    where: { id: root.id },
+    data: { outboundPresentation: { kind: "RECOVERY_MULTIPART_PREPARATION" } },
+  });
+  await db.conversationDeliveryPart.update({
+    where: { id: part.id },
+    data: { providerMessageId: null },
+  });
+  const unresolved = await inventory();
+  assert.equal(unresolved.unresolvedProviderDispatches, 1);
+  assert.equal(unresolved.unresolvedPartDispatches, 1);
+});
 
 test("PostgreSQL: strict rehearsal refuses unresolved 131049; copy-only rehearsal verifies deletion and retains Woo data", async () => {
   await assertIsolatedRehearsal(db, {}, process.env);
