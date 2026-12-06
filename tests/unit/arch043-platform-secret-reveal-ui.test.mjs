@@ -39,3 +39,7 @@ test("read action is separately authorised and never serialises ciphertext or lo
   assert.doesNotMatch(service, /logAdminSecurityEvent\([^)]*value:/);
   assert.match(service, /version: row\.version/);
 });
+
+test("write-only fields do not offer Show", () => {
+  assert.match(editor, /field\.kind === "secret" && field\.revealable/);
+});

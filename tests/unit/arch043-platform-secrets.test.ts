@@ -4,6 +4,7 @@ import {
   PLATFORM_SECRET_CONTRACTS,
   SECRET_PURPOSES,
 } from "../../src/lib/admin/platform-configuration/secrets-contracts.ts";
+import { revealSecretFieldWithDependencies } from "../../src/lib/admin/platform-configuration/secret-service.ts";
 import { validateSecretPayload } from "../../src/lib/admin/platform-configuration/secret-validation.ts";
 import {
   createConfigUnsealKeyring,
@@ -462,4 +463,32 @@ test("unified map decrypts historical platform secrets after selecting a differe
     }),
     plaintext,
   );
+});
+
+test("the Google Translation key is write-only even for a super admin", async () => {
+  let reads = 0;
+  await assert.rejects(
+    revealSecretFieldWithDependencies(
+      { key: "messaging.translation", field: "apiKey", expectedVersion: 1 },
+      {
+        principal: {
+          id: "admin-1",
+          role: "SUPER_ADMIN",
+          developmentBypass: false,
+        },
+        environment: "test",
+        db: {
+          platformConfiguration: {
+            findUnique: async () => {
+              reads++;
+              return null;
+            },
+          },
+        } as never,
+        wrapping: {} as never,
+      },
+    ),
+    { code: "FORBIDDEN" },
+  );
+  assert.equal(reads, 0);
 });

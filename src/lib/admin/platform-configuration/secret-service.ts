@@ -269,13 +269,19 @@ export async function revealSecretFieldWithDependencies(
   const key = keyFrom(request.key);
   const field = request.field;
   const contract = PLATFORM_SECRET_CONTRACTS.find((entry) => entry.key === key);
-  if (
-    typeof field !== "string" ||
-    !contract?.fields.some((candidate) => candidate.name === field)
-  ) {
+  const fieldContract = contract?.fields.find(
+    (candidate) => candidate.name === field,
+  );
+  if (typeof field !== "string" || !fieldContract) {
     throw new ConfigurationError(
       "INVALID_INPUT",
       "Unsupported configuration field.",
+    );
+  }
+  if (fieldContract.kind === "secret" && !fieldContract.revealable) {
+    throw new ConfigurationError(
+      "FORBIDDEN",
+      "This saved field cannot be revealed.",
     );
   }
   const expectedVersion = request.expectedVersion;

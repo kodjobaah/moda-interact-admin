@@ -14,7 +14,7 @@ const secret = (
   name: string,
   label: string,
   optional = false,
-): FieldContract => ({
+): Extract<FieldContract, { kind: "secret" }> => ({
   name,
   kind: "secret",
   label,

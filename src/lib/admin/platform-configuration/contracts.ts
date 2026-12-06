@@ -40,7 +40,7 @@ export type FieldContract =
       kind: "secret";
       label: string;
       description: string;
-      revealable: true;
+      revealable: boolean;
       optional?: boolean;
     };
 

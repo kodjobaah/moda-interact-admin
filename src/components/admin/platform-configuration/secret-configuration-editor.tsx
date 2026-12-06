@@ -198,8 +198,8 @@ export function SecretConfigurationEditor({
           : "Never"}
       </p>
       <p className="mt-2 text-sm text-gray-600">
-        Use Show to check newly entered or previously saved values. Hidden saved
-        fields are left unchanged when you save. Reveal access is audited
+        Where available, use Show to check newly entered or saved values. Hidden
+        saved fields are left unchanged when you save. Reveal access is audited
         separately from revision changes.
       </p>
       <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
@@ -215,7 +215,7 @@ export function SecretConfigurationEditor({
                 }
                 secretVisible={Boolean(visible[field.name])}
                 onToggleSecretVisibility={
-                  field.kind === "secret"
+                  field.kind === "secret" && field.revealable
                     ? () => {
                         void reveal(field.name);
                       }
