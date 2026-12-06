@@ -25,7 +25,7 @@ const r2 = {
   maxXlsxUncompressedBytes: 52428800,
 };
 
-test("twelve closed secret purposes are registered once", () => {
+test("closed secret purposes are registered once", () => {
   assert.deepEqual(
     [...SECRET_PURPOSES],
     [
@@ -40,10 +40,11 @@ test("twelve closed secret purposes are registered once", () => {
       "shopify.partner",
       "shopify.appEvents",
       "messaging.sender",
+      "messaging.translation",
       "ai.providers",
     ],
   );
-  assert.equal(PLATFORM_SECRET_CONTRACTS.length, 12);
+  assert.equal(PLATFORM_SECRET_CONTRACTS.length, 13);
   for (const contract of PLATFORM_SECRET_CONTRACTS) {
     assert.equal(contract.kind, "secret");
     assert.equal(contract.requiredRole, "SUPER_ADMIN");

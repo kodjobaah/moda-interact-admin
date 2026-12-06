@@ -317,6 +317,22 @@ export const PLATFORM_SECRET_CONTRACTS: readonly ConfigurationContract[] =
       ],
     },
     {
+      key: "messaging.translation",
+      title: "Google Cloud Translation",
+      description:
+        "On-demand customer and merchant message translation for Shopify and WooCommerce.",
+      kind: "secret",
+      requiredRole: "SUPER_ADMIN",
+      canReset: false,
+      fields: [
+        {
+          ...secret("apiKey", "Google Cloud Translation API key"),
+          revealable: false,
+          description: "API key restricted to Cloud Translation.",
+        },
+      ],
+    },
+    {
       key: "ai.providers",
       title: "AI provider API keys",
       description:
@@ -349,7 +365,8 @@ export type SecretPurpose =
   | "shopify.partner"
   | "shopify.appEvents"
   | "messaging.sender"
-  | "ai.providers";
+  | "ai.providers"
+  | "messaging.translation";
 export const SECRET_PURPOSES = new Set<string>(
   PLATFORM_SECRET_CONTRACTS.map((entry) => entry.key),
 );
