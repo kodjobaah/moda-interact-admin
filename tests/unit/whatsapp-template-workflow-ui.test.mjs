@@ -12,7 +12,9 @@ test("dashboard separates defaults from assigned versions and retains all four p
   );
   assert.match(dashboard, /RECOVERY_SCENARIOS\.map/);
   assert.match(dashboard, /Default for future shops/);
-  assert.match(dashboard, /Existing shop assignments/);
+  assert.match(dashboard, /Existing shops/);
+  assert.match(dashboard, /Version details and actions/);
+  assert.match(dashboard, /imageHeaderLabel\(choice.headerMediaRole\)/);
   assert.match(dashboard, /View shop assignments/);
   assert.match(dashboard, /Version history/);
   const scope = read(components + "publishing/publication-scope-selector.tsx");

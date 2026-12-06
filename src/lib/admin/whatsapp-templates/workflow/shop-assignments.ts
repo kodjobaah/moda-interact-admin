@@ -11,6 +11,7 @@ export type ShopAssignmentRow = {
   platform: string;
   shopStatus: string;
   format: string;
+  headerMediaRoles: string[];
   definitionId: string | null;
   templateName: string;
   languages: number;
@@ -41,6 +42,8 @@ export async function readShopAssignments(
     SELECT s.id AS "shopId", s.domain, s.platform::text AS platform, s.status::text AS "shopStatus",
       l."definitionId", v."providerTemplateName" AS "templateName",
       CASE WHEN r.id IS NULL THEN 'UNKNOWN' WHEN r."componentsSnapshot" @> '[{"type":"HEADER","format":"IMAGE"}]'::jsonb THEN 'IMAGE' ELSE 'TEXT' END AS format,
+      array_agg(DISTINCT COALESCE(r."parameterBindingsSnapshot"->>'headerMediaRole','')
+        ORDER BY COALESCE(r."parameterBindingsSnapshot"->>'headerMediaRole','')) AS "headerMediaRoles",
       count(DISTINCT v."languageTag")::int AS languages, count(*)::int AS variants,
       COALESCE(l."definitionId"=p."definitionId",false) AS "isDefault", (p."definitionId" IS NOT NULL) AS "defaultConfigured"
     FROM whatsapp."WhatsAppTemplateVariant" v

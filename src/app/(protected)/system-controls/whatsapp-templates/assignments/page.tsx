@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { RECOVERY_SCENARIOS } from "@/lib/admin/whatsapp-templates/authoring/scenarios";
 import { readShopAssignments } from "@/lib/admin/whatsapp-templates/workflow/shop-assignments";
 import {
+  imageHeaderLabel,
   WORKFLOW_ROOT,
   workflowHref,
 } from "@/lib/admin/whatsapp-templates/workflow/contracts";
@@ -138,7 +139,16 @@ export default async function ShopAssignmentsPage({
                             {row.platform} · {row.shopStatus}
                           </p>
                         </td>
-                        <td className="p-3">{row.format}</td>
+                        <td className="p-3">
+                          {row.format}
+                          {row.format === "IMAGE" && (
+                            <ul className="mt-1 text-xs text-slate-600">
+                              {row.headerMediaRoles.map((role) => (
+                                <li key={role}>{imageHeaderLabel(role)}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
                         <td className="p-3 break-all">
                           {row.definitionId ? (
                             <Link

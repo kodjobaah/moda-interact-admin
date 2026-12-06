@@ -6,6 +6,7 @@ export type RecoveryWorkflowFacts = {
   purpose: string;
   format: import("../recovery-defaults/contracts").RecoveryDefaultFormat;
   providerTemplateName: string | null;
+  headerMediaRole: string | null;
   status: string;
   createdAt: Date;
   retired: boolean;
@@ -108,4 +109,21 @@ export function stageHint(facts: RecoveryWorkflowFacts): string {
   )
     return "Manage published default";
   return "Review publication";
+}
+
+export function imageHeaderLabel(role: string | null): string {
+  switch (role) {
+    case "OUTREACH_COMPOSITE":
+      return "Shop branding + basket item";
+    case "CHECKOUT_PRODUCT":
+      return "Basket item";
+    case "LOGO":
+      return "Logo only";
+    case "SQUARE_LOGO":
+      return "Square logo only";
+    case "COVER_IMAGE":
+      return "Cover image";
+    default:
+      return "Image header unknown";
+  }
 }

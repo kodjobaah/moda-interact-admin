@@ -17,6 +17,7 @@ const facts: RecoveryWorkflowFacts = {
   purpose: "INITIAL_NO_OFFER",
   format: "TEXT",
   providerTemplateName: "example",
+  headerMediaRole: null,
   status: "SAVED",
   createdAt: new Date(),
   retired: false,

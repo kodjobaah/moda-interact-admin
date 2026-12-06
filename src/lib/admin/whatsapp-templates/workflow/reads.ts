@@ -70,6 +70,7 @@ export async function readRecoveryWorkflow(
       )
       SELECT d.id AS "definitionId", d."purpose" || '_' || d."offerType" AS purpose,
         CASE WHEN (e."localeAst"#>'{prepared,components}') @> '[{"type":"HEADER","format":"IMAGE"}]'::jsonb THEN 'IMAGE' ELSE 'TEXT' END AS format,
+        e."localeAst"#>>'{prepared,parameterBindings,headerMediaRole}' AS "headerMediaRole",
         d."providerTemplateName", d.status, d."createdAt", (d."retiredAt" IS NOT NULL OR d.status='RETIRED') AS retired,
         COALESCE(e."localeAst"#>>'{authoring,promotionTarget}', 'CHECKOUT')='CHECKOUT' AS "checkoutTarget",
         w.id AS "activeLayoutId",
