@@ -19,6 +19,11 @@ function Preview({ locale }: { locale: ReviewLocaleDTO }) {
     <ConversationWrapperReviewPreview
       preview={locale.preview}
       languageTag={locale.languageTag}
+      audience={
+        locale.authoring?.family === "MODA_CONVERSATION_WRAPPER"
+          ? locale.authoring.audience
+          : undefined
+      }
     />
   );
 }

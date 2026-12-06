@@ -1,5 +1,8 @@
 import { verifyFrozenTemplateProjection } from "../../src/lib/admin/whatsapp-templates/authoring/frozen-projection.ts";
-import { makeDraftExamplePreview } from "../../src/lib/admin/whatsapp-templates/authoring/preview.ts";
+import {
+  makeDraftExamplePreview,
+  makeExamplePreview,
+} from "../../src/lib/admin/whatsapp-templates/authoring/preview.ts";
 import { templateHash } from "../../src/lib/admin/whatsapp-templates/authoring/identifiers.ts";
 import { resolveWrapperSlots } from "../../src/lib/admin/whatsapp-templates/wrappers/slot-resolution.ts";
 import assert from "node:assert/strict";
@@ -198,6 +201,18 @@ test("neutral preview and editor expose no tenant fixtures, palette, media or ch
   );
   assert.match(status, /Not configured/);
   assert.match(status, /Configured template refused: Hash mismatch/);
+});
+
+test("router translation review displays the runtime slot alongside the authored copy", () => {
+  const ast = draft();
+  ast.header = [{ type: "text", value: "De quel panier parlez-vous ?" }];
+  const preview = makeExamplePreview(
+    compileTemplateAst(ast),
+    undefined,
+    "ROUTER",
+  );
+  assert.equal(preview.header, "De quel panier parlez-vous ?");
+  assert.equal(preview.body, "{{response.body}}");
 });
 
 test("router absence never falls back, and invalid configured pointers remain explicit refusals", () => {

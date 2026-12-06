@@ -89,9 +89,7 @@ export function makeExamplePreview(
       header: renderTokens(prepared.header),
       body: renderTokens(
         prepared.body,
-        audience === "ROUTER"
-          ? "Which store is your question about?"
-          : undefined,
+        audience === "ROUTER" ? "{{response.body}}" : undefined,
       ),
       footer: renderTokens(prepared.footer),
       ...(prepared.compositeProfile

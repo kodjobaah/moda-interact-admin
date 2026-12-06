@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { workflowHref } from "@/lib/admin/whatsapp-templates/workflow/contracts";
+import {
+  WORKFLOW_ROOT,
+  workflowHref,
+} from "@/lib/admin/whatsapp-templates/workflow/contracts";
 import { ConsolidatedTranslationReview } from "../workflow/consolidated-translation-review";
 import type { ReviewWorkspaceDTO } from "@/lib/admin/whatsapp-templates/compilation/contracts";
 import { useTemplateTranslationReview } from "./use-template-translation-review";
@@ -19,6 +22,9 @@ export function TranslationReviewWorkspace({
 }) {
   const { selected, select, current, busy, message, decide, synchronise } =
     useTemplateTranslationReview(workspace);
+  const source = workspace.source.authoring;
+  const wrapperAudience =
+    source?.family === "MODA_CONVERSATION_WRAPPER" ? source.audience : null;
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
@@ -46,8 +52,9 @@ export function TranslationReviewWorkspace({
           role="status"
           className="rounded border border-green-200 p-3 text-sm text-green-800"
         >
-          All 20 locale contents reviewed. Meta approval and publication remain
-          separate actions.
+          {workspace.family === "MODA_CONVERSATION_WRAPPER"
+            ? "All 20 languages are ready. Continue to review wrapper activation."
+            : "All 20 languages are ready. Continue to Meta approval before publishing."}
         </p>
       ) : (
         <p role="status" className="text-sm text-slate-700">
@@ -101,9 +108,16 @@ export function TranslationReviewWorkspace({
           workspace.family === "MODA_CONVERSATION_WRAPPER" && (
             <Link
               className="rounded border border-blue-700 px-3 py-2 text-blue-800"
-              href="/system-controls/whatsapp-templates/wrappers"
+              href={
+                wrapperAudience
+                  ? `${WORKFLOW_ROOT}/wrappers?${new URLSearchParams({
+                      audience: wrapperAudience,
+                      definition: workspace.definitionId,
+                    })}`
+                  : `${WORKFLOW_ROOT}/wrappers`
+              }
             >
-              Review wrapper publication
+              Review wrapper activation
             </Link>
           )}
         {message && <span role="status">{message}</span>}

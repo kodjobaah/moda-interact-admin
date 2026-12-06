@@ -58,8 +58,7 @@ export default async function ConversationWrappersPage({
           Publish conversation wrappers
         </h1>
         <p className="mb-5 text-sm text-slate-700">
-          Platform-level SHARED, AI and HUMAN pointers. No Meta submission or
-          merchant assignment.
+          Activate platform-level SHARED, AI, HUMAN and ROUTER wrappers.
         </p>
         <p className="mb-4">
           <Link

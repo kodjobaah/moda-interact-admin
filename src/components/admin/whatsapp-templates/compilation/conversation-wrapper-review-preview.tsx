@@ -1,12 +1,17 @@
-import type { TemplatePreviewDTO } from "@/lib/admin/whatsapp-templates/authoring/types";
+import type {
+  TemplatePreviewDTO,
+  WrapperAudience,
+} from "@/lib/admin/whatsapp-templates/authoring/types";
 import { TemplateReadOnlyPreview } from "../authoring/template-read-only-preview";
 
 export function ConversationWrapperReviewPreview({
   preview,
   languageTag,
+  audience,
 }: {
   preview: TemplatePreviewDTO;
   languageTag: string;
+  audience?: WrapperAudience;
 }) {
   return (
     <div aria-label={`${languageTag} conversation wrapper preview`}>
@@ -16,8 +21,9 @@ export function ConversationWrapperReviewPreview({
         localeLanguageTag={languageTag}
       />
       <p className="mt-2 text-xs text-slate-600">
-        The response slot, optional product image and checkout-aware conditional
-        are structural, not translated content.
+        {audience === "ROUTER"
+          ? "The router fills the response slot when it builds the clarification message. This review covers the wrapper text around that slot."
+          : "The response slot, optional product image and checkout-aware conditional are structural, not translated content."}
       </p>
     </div>
   );
