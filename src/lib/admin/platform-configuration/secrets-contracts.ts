@@ -327,7 +327,6 @@ export const PLATFORM_SECRET_CONTRACTS: readonly ConfigurationContract[] =
       fields: [
         {
           ...secret("apiKey", "Google Cloud Translation API key"),
-          revealable: false,
           description: "API key restricted to Cloud Translation.",
         },
       ],

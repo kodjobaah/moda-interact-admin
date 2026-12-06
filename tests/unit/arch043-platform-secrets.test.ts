@@ -4,7 +4,10 @@ import {
   PLATFORM_SECRET_CONTRACTS,
   SECRET_PURPOSES,
 } from "../../src/lib/admin/platform-configuration/secrets-contracts.ts";
-import { revealSecretFieldWithDependencies } from "../../src/lib/admin/platform-configuration/secret-service.ts";
+import {
+  mutateSecretWithDependencies,
+  revealSecretFieldWithDependencies,
+} from "../../src/lib/admin/platform-configuration/secret-service.ts";
 import { validateSecretPayload } from "../../src/lib/admin/platform-configuration/secret-validation.ts";
 import {
   createConfigUnsealKeyring,
@@ -465,30 +468,70 @@ test("unified map decrypts historical platform secrets after selecting a differe
   );
 });
 
-test("the Google Translation key is write-only even for a super admin", async () => {
-  let reads = 0;
-  await assert.rejects(
-    revealSecretFieldWithDependencies(
-      { key: "messaging.translation", field: "apiKey", expectedVersion: 1 },
-      {
-        principal: {
-          id: "admin-1",
-          role: "SUPER_ADMIN",
-          developmentBypass: false,
-        },
-        environment: "test",
-        db: {
-          platformConfiguration: {
-            findUnique: async () => {
-              reads++;
-              return null;
-            },
-          },
-        } as never,
-        wrapping: {} as never,
-      },
-    ),
-    { code: "FORBIDDEN" },
+test("Google Translation saves from revision zero and reveals the saved key on demand", async () => {
+  const key = "messaging.translation";
+  const apiKey = "translation-fixture-key";
+  const activeKeyId = "disposable-test-root";
+  const wrapping = createConfigUnsealKeyring(
+    JSON.stringify({
+      [activeKeyId]: Buffer.alloc(32, 0x35).toString("base64"),
+    }),
+    activeKeyId,
   );
-  assert.equal(reads, 0);
+  let saved: { version: number; value: unknown } | null = null;
+  const audits: unknown[] = [];
+  const reveals: unknown[] = [];
+  const transaction = {
+    platformConfiguration: {
+      findUnique: async () => saved,
+      create: async ({
+        data,
+      }: {
+        data: { version: number; value: unknown };
+      }) => {
+        saved = data;
+        return data;
+      },
+    },
+    platformConfigurationAudit: {
+      create: async ({ data }: { data: unknown }) => {
+        audits.push(data);
+      },
+    },
+  };
+  const deps = {
+    environment: "test",
+    principal: { id: "admin-1", role: "SUPER_ADMIN", developmentBypass: false },
+    wrapping,
+    db: {
+      ...transaction,
+      $transaction: async (run: (tx: typeof transaction) => Promise<unknown>) =>
+        run(transaction),
+    } as never,
+    recordReveal: (detail: unknown) => reveals.push(detail),
+  };
+
+  assert.deepEqual(
+    await mutateSecretWithDependencies(
+      { key, operation: "set", expectedVersion: 0, values: { apiKey } },
+      deps,
+    ),
+    { key, version: 1 },
+  );
+  assert.ok(saved);
+  assert.doesNotMatch(JSON.stringify(saved), /translation-fixture-key/);
+  assert.equal(audits.length, 1);
+  assert.equal(reveals.length, 0);
+  assert.deepEqual(
+    await revealSecretFieldWithDependencies(
+      { key, field: "apiKey", expectedVersion: 1 },
+      deps,
+    ),
+    { field: "apiKey", value: apiKey, version: 1 },
+  );
+  assert.equal(reveals.length, 1);
+  assert.doesNotMatch(
+    JSON.stringify([...audits, ...reveals]),
+    /translation-fixture-key/,
+  );
 });

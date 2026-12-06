@@ -11,6 +11,7 @@ import {
 import { createLogger } from "@modainteract/moda-interact-shared/logging";
 import { resolveDeploymentEnvironmentName } from "@/lib/auth/environment";
 import { ConfigurationError } from "./errors";
+import { SECRET_PURPOSES } from "./secrets-contracts";
 
 const logger = createLogger({
   serviceName: "moda-interact-admin",
@@ -23,22 +24,6 @@ const ENVIRONMENTS = new Set([
   "development",
   "staging",
   "production",
-]);
-// Retain the retired connection-key purpose only for historical ciphertext/AAD compatibility.
-const PURPOSES = new Set([
-  "commerce.connectionKeys",
-  "auth.admin",
-  "auth.commerce",
-  "commerce.bootstrap",
-  "merchant.knowledge.r2",
-  "woocommerce.auth",
-  "shopify.oauth",
-  "messaging.meta",
-  "woocommerce.billing",
-  "shopify.partner",
-  "shopify.appEvents",
-  "messaging.sender",
-  "ai.providers",
 ]);
 const KEY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const B64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -63,9 +48,10 @@ function assertIdentity(
   key: string,
   version: number,
 ): void {
+  // The retired connection-key purpose is still valid for historical ciphertext.
   if (
     !ENVIRONMENTS.has(environment) ||
-    !PURPOSES.has(key) ||
+    (!SECRET_PURPOSES.has(key) && key !== "commerce.connectionKeys") ||
     !Number.isSafeInteger(version) ||
     version < 1
   ) {
