@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 
 type Message = {
@@ -8,6 +9,12 @@ type Message = {
 };
 
 const receiptContract = "moda.whatsapp.automated-template-parameters.v1";
+const sha256 = /^[a-f0-9]{64}$/;
+
+export type ConversationTemplatePreview = {
+  text: string;
+  imageUrl: string | null;
+};
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -44,7 +51,67 @@ function substitute(text: unknown, values: readonly unknown[]): string | null {
   return missing || positions.size !== values.length ? null : result;
 }
 
-function render(components: unknown, parameters: Record<string, unknown>) {
+function compositeUrl(
+  parameters: Record<string, unknown>,
+  shopId: string,
+): string | null {
+  const media = record(parameters.outreachCompositeMedia);
+  const origin = media?.origin;
+  const objectKey = media?.objectKey;
+  const identity = parameters.outreachCompositeIdentity;
+  const content = parameters.outreachCompositeContent;
+  if (
+    parameters.imageHeader !== "READY_DERIVATIVE" ||
+    typeof origin !== "string" ||
+    typeof objectKey !== "string" ||
+    typeof identity !== "string" ||
+    !sha256.test(identity) ||
+    typeof content !== "string" ||
+    !sha256.test(content) ||
+    !URL.canParse(origin)
+  ) {
+    return null;
+  }
+  const url = new URL(origin);
+  if (url.protocol !== "https:" || url.origin !== origin) return null;
+
+  const [
+    prefix,
+    version,
+    platform,
+    site,
+    year,
+    month,
+    day,
+    attempt,
+    tenant,
+    renderHash,
+    filename,
+    ...extra
+  ] = objectKey.split("/");
+  if (
+    prefix !== "outreach-composites" ||
+    version !== "v1" ||
+    (platform !== "shopify" && platform !== "woocommerce") ||
+    !/^[a-z0-9][a-z0-9._~-]{0,511}$/i.test(site ?? "") ||
+    !/^\d{4}\/\d{2}\/\d{2}$/.test([year, month, day].join("/")) ||
+    !/^[a-z0-9_-]{1,128}$/i.test(attempt ?? "") ||
+    tenant !== createHash("sha256").update(shopId).digest("hex") ||
+    renderHash !== identity ||
+    filename !== content + ".jpg" ||
+    extra.length
+  ) {
+    return null;
+  }
+
+  return origin + "/" + objectKey;
+}
+
+function render(
+  components: unknown,
+  parameters: Record<string, unknown>,
+  shopId: string,
+): ConversationTemplatePreview | null {
   if (!Array.isArray(components) || !Array.isArray(parameters.bodyParameters))
     return null;
   const parts = components.map(record);
@@ -64,7 +131,7 @@ function render(components: unknown, parameters: Record<string, unknown>) {
   if (headerText === null) return null;
   const footer = parts.find((part) => part?.type === "FOOTER")?.text;
   const buttons = parts.find((part) => part?.type === "BUTTONS")?.buttons;
-  return [
+  const text = [
     headerText,
     body,
     footer,
@@ -74,13 +141,19 @@ function render(components: unknown, parameters: Record<string, unknown>) {
   ]
     .filter((part): part is string => typeof part === "string" && !!part)
     .join("\n");
+  return {
+    text,
+    imageUrl:
+      header?.format === "IMAGE" ? compositeUrl(parameters, shopId) : null,
+  };
 }
 
 /** Read historic provider copy by exact dispatch identity, including retired templates. */
 export async function readConversationTemplatePreviews(
   db: Pick<PrismaClient, "whatsAppTemplateMetaRegistration">,
   messages: readonly Message[],
-): Promise<Map<string, string | null>> {
+  shopId: string,
+): Promise<Map<string, ConversationTemplatePreview | null>> {
   const lookup = new Map<
     string,
     {
@@ -89,7 +162,7 @@ export async function readConversationTemplatePreviews(
       providerLanguageCode: string;
     }
   >();
-  const previews = new Map<string, string | null>();
+  const previews = new Map<string, ConversationTemplatePreview | null>();
   const requests = messages.flatMap((message) => {
     const parameters = receipt(message);
     if (!parameters) return [];
@@ -119,6 +192,7 @@ export async function readConversationTemplatePreviews(
       providerTemplateName: true,
       providerLanguageCode: true,
       componentsSnapshot: true,
+      submittedContentHash: true,
     },
   });
   const snapshots = new Map(
@@ -128,13 +202,22 @@ export async function readConversationTemplatePreviews(
         row.providerTemplateName,
         row.providerLanguageCode,
       ]),
-      row.componentsSnapshot,
+      row,
     ]),
   );
   for (const request of requests) {
+    const snapshot = snapshots.get(request.key);
+    if (
+      !snapshot ||
+      (request.parameters.templateContentHash !== undefined &&
+        request.parameters.templateContentHash !==
+          snapshot.submittedContentHash)
+    ) {
+      continue;
+    }
     previews.set(
       request.id,
-      render(snapshots.get(request.key), request.parameters),
+      render(snapshot.componentsSnapshot, request.parameters, shopId),
     );
   }
   return previews;

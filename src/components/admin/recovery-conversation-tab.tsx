@@ -32,6 +32,17 @@ export function RecoveryConversationTab({
               <div
                 className={`max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl p-3 text-sm shadow-sm ${outbound ? "rounded-br-none bg-[var(--brand-600)] text-white" : "rounded-bl-none bg-gray-100 text-gray-800"}`}
               >
+                {outbound && message.templateImageUrl ? (
+                  // The receipt holds the exact public asset sent to WhatsApp.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={message.templateImageUrl}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="mb-2 block h-auto w-full max-w-sm rounded-lg"
+                  />
+                ) : null}
                 {message.content ?? adminI18n.t("empty.unavailable")}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-gray-400">

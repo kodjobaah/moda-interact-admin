@@ -373,6 +373,7 @@ export type RecoveryMessage = {
   senderType: string;
   status: string;
   content: string | null;
+  templateImageUrl: string | null;
   createdAt: Date;
   sentAt: Date | null;
   deliveredAt: Date | null;

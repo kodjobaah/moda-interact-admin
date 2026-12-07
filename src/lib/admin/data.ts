@@ -21,7 +21,10 @@ import { getTenantBillingControls } from "./billing-controls";
 import { effectiveRecoveryPolicy } from "./recovery-policy";
 import { readTenantOnboardingCompleted } from "./tenant-onboarding";
 import { readAdminDiscountCatalogue } from "./discount-catalogue";
-import { readConversationTemplatePreviews } from "./conversation-template-preview";
+import {
+  readConversationTemplatePreviews,
+  type ConversationTemplatePreview,
+} from "./conversation-template-preview";
 
 const ACTIVE_RECOVERY_STATUSES: CheckoutRecoveryStatus[] = [
   CheckoutRecoveryStatus.DETECTED,
@@ -129,16 +132,16 @@ function normalizeLineItems(
 
 function mapMessage(
   message: ConversationMessage,
-  previews: ReadonlyMap<string, string | null>,
+  previews: ReadonlyMap<string, ConversationTemplatePreview | null>,
 ): RecoveryMessage {
+  const preview = previews.get(message.id);
   return {
     id: message.id,
     direction: message.direction,
     senderType: message.senderType,
     status: message.status,
-    content: previews.has(message.id)
-      ? (previews.get(message.id) ?? null)
-      : message.content,
+    content: preview === undefined ? message.content : (preview?.text ?? null),
+    templateImageUrl: preview?.imageUrl ?? null,
     createdAt: message.createdAt,
     sentAt: message.sentAt,
     deliveredAt: message.deliveredAt,
@@ -643,6 +646,7 @@ export async function getRecoveryDetail(input: {
     const previews = await readConversationTemplatePreviews(
       prisma,
       messageRows,
+      recovery.shopId,
     );
     messages = pageResult(
       messageRows.map((message) => mapMessage(message, previews)),
