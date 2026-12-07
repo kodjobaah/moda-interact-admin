@@ -184,10 +184,12 @@ export function draftWithRecoveryFormat(
   format: import("../recovery-defaults/contracts").RecoveryDefaultFormat,
 ): MetaTemplateAst {
   const next = structuredClone(draft);
+  delete next.shopIdentityInImage;
   if (format === "TEXT") delete next.shopBrandMediaRole;
   else {
     if (next.promotionTarget !== "ALTERNATIVE_PRODUCT") {
       next.shopBrandMediaRole = "OUTREACH_COMPOSITE";
+      next.shopIdentityInImage = true;
       if (!next.footer.length)
         next.footer = [{ type: "text", value: DEFAULT_RECOVERY_OPT_OUT }];
     } else {

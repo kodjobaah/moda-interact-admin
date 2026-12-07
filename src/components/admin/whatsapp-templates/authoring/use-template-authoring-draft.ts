@@ -20,6 +20,7 @@ import {
   makeDraftExamplePreview,
 } from "@/lib/admin/whatsapp-templates/authoring/preview";
 import { validateTemplateAst } from "@/lib/admin/whatsapp-templates/authoring/validation";
+import { scenarioBodyWithCommonLayout } from "@/lib/admin/whatsapp-templates/authoring/scenarios";
 import { workflowHref } from "@/lib/admin/whatsapp-templates/workflow/contracts";
 import type {
   MetaTemplateAst,
@@ -43,6 +44,13 @@ export function useTemplateAuthoringDraft(
         : newMetaDraft();
     if (initial.family === "META_RECOVERY" && initialFormat)
       initial = draftWithRecoveryFormat(initial, initialFormat);
+    if (
+      activeLayout &&
+      !source?.english?.authoring &&
+      initialScenario &&
+      initial.family === "META_RECOVERY"
+    )
+      initial.body = scenarioBodyWithCommonLayout(initialScenario);
     return activeLayout && initial.family === "META_RECOVERY"
       ? applyCommonLayoutChoice(initial, activeLayout)
       : initial;

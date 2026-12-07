@@ -10,21 +10,30 @@ import { draftWithRecoveryFormat } from "../authoring/draft-operations";
 import { verifyFrozenTemplateProjection } from "../authoring/frozen-projection";
 import { providerTemplateName, templateHash } from "../authoring/identifiers";
 import { insertTemplateRecordInTransaction } from "../authoring/repository";
-import { RECOVERY_SCENARIOS } from "../authoring/scenarios";
+import { DEFAULT_RECOVERY_OPT_OUT } from "../authoring/recovery-opt-out";
+import {
+  RECOVERY_SCENARIOS,
+  scenarioBodyWithCommonLayout,
+} from "../authoring/scenarios";
 import type { ImmutableAuthoringRecord } from "../authoring/types";
 import { validateTemplateAst } from "../authoring/validation";
 import type { InitializeWrapperInput } from "../wrappers/initialize";
+import type { RecoveryDefaultFormat } from "../recovery-defaults/contracts";
 import { workflowHref } from "./contracts";
 
 const COMPOSITE_ROLE = "OUTREACH_COMPOSITE";
 const frozenRolePath = ["prepared", "parameterBindings", "headerMediaRole"];
 
 export async function initializeRecoveryComposites(
-  input: InitializeWrapperInput & { scenario?: string },
+  input: InitializeWrapperInput & {
+    scenario?: string;
+    format?: RecoveryDefaultFormat;
+  },
   db: Pick<PrismaClient, "$transaction">,
 ) {
   if (resolveDeploymentEnvironmentName() !== input.environment)
     throw new Error("ENVIRONMENT_MISMATCH");
+  const format = input.format ?? "IMAGE";
   const scenarios = RECOVERY_SCENARIOS.filter(
     (scenario) => !input.scenario || input.scenario === scenario.id,
   );
@@ -63,7 +72,7 @@ export async function initializeRecoveryComposites(
       if (slot) {
         try {
           layout = await readSavedCommonLayout(tx, slot.definitionId, "en");
-          if (!layout.prepared.compositeProfile)
+          if (format === "IMAGE" && !layout.prepared.compositeProfile)
             blockedReason =
               "The active SHARED layout needs a reviewed composite profile.";
         } catch (error) {
@@ -72,7 +81,9 @@ export async function initializeRecoveryComposites(
         }
       } else {
         blockedReason =
-          "Activate a reviewed SHARED layout with a composite profile.";
+          format === "IMAGE"
+            ? "Activate a reviewed SHARED layout with a composite profile."
+            : "Activate a reviewed SHARED layout.";
       }
 
       const inventory = await tx.whatsAppTemplateDefinition.findMany({
@@ -85,7 +96,11 @@ export async function initializeRecoveryComposites(
           locales: {
             some: {
               languageTag: "en",
-              localeAst: { path: frozenRolePath, equals: COMPOSITE_ROLE },
+              ...(format === "IMAGE"
+                ? {
+                    localeAst: { path: frozenRolePath, equals: COMPOSITE_ROLE },
+                  }
+                : {}),
             },
           },
         },
@@ -106,8 +121,24 @@ export async function initializeRecoveryComposites(
 
       const results = [];
       for (const scenario of scenarios) {
+        const body = scenarioBodyWithCommonLayout(scenario.draft);
         const versions = inventory
           .filter((row) => `${row.purpose}_${row.offerType}` === scenario.id)
+          .filter((row) => {
+            const ast = row.locales[0]
+              ?.localeAst as ImmutableAuthoringRecord | null;
+            const prepared = ast?.prepared;
+            if (prepared?.family !== "META_RECOVERY") return false;
+            const role = prepared.parameterBindings?.headerMediaRole;
+            return format === "IMAGE"
+              ? role === COMPOSITE_ROLE
+              : !role &&
+                  !prepared.components?.some(
+                    (component) =>
+                      component.type === "HEADER" &&
+                      component.format === "IMAGE",
+                  );
+          })
           .map((row) => {
             const locale = row.locales[0];
             const ast = locale?.localeAst as ImmutableAuthoringRecord | null;
@@ -120,7 +151,14 @@ export async function initializeRecoveryComposites(
               templateHash(commonLayout) === templateHash(layout),
             );
             let reusable = false;
-            if (ast && matchesActiveLayout) {
+            if (
+              !blockedReason &&
+              matchesActiveLayout &&
+              ast?.authoring?.family === "META_RECOVERY" &&
+              Boolean(ast.authoring.shopIdentityInImage) ===
+                (format === "IMAGE") &&
+              templateHash(ast.authoring.body) === templateHash(body)
+            ) {
               try {
                 const prepared = verifyFrozenTemplateProjection(
                   ast,
@@ -128,7 +166,10 @@ export async function initializeRecoveryComposites(
                 );
                 reusable =
                   prepared.family === "META_RECOVERY" &&
-                  prepared.parameterBindings.headerMediaRole === COMPOSITE_ROLE;
+                  (format === "IMAGE"
+                    ? prepared.parameterBindings.headerMediaRole ===
+                      COMPOSITE_ROLE
+                    : !prepared.parameterBindings.headerMediaRole);
               } catch {
                 // Keep invalid saved versions visible in the inventory.
               }
@@ -164,8 +205,13 @@ export async function initializeRecoveryComposites(
         }
         const checked = validateTemplateAst(
           draftWithRecoveryFormat(
-            { ...scenario.draft, commonLayout: layout },
-            "IMAGE",
+            {
+              ...scenario.draft,
+              body,
+              commonLayout: layout,
+              footer: [{ type: "text", value: DEFAULT_RECOVERY_OPT_OUT }],
+            },
+            format,
           ),
           {
             requireInitialReply: true,
@@ -216,6 +262,7 @@ export async function initializeRecoveryComposites(
       }
       return {
         environment: input.environment,
+        format,
         mode: apply ? "APPLY" : "DRY_RUN",
         activeLayoutId: slot?.definitionId ?? null,
         blockedReason,

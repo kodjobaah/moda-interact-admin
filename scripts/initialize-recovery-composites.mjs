@@ -8,10 +8,16 @@ import { parseArguments } from "./initialize-conversation-wrapper.mjs";
 async function main() {
   const args = process.argv.slice(2);
   const scenarioArgs = args.filter((arg) => arg.startsWith("--scenario="));
+  const formatArgs = args.filter((arg) => arg.startsWith("--format="));
   if (scenarioArgs.length > 1 || scenarioArgs.includes("--scenario="))
     throw new Error("INVALID_SCENARIO");
+  const format = formatArgs[0]?.slice("--format=".length) ?? "IMAGE";
+  if (formatArgs.length > 1 || !["IMAGE", "TEXT"].includes(format))
+    throw new Error("INVALID_ARGUMENT");
   const input = parseArguments(
-    args.filter((arg) => !arg.startsWith("--scenario=")),
+    args.filter(
+      (arg) => !arg.startsWith("--scenario=") && !arg.startsWith("--format="),
+    ),
   );
   const scenario = scenarioArgs[0]?.slice("--scenario=".length);
   const { build } = await import("esbuild");
@@ -50,7 +56,7 @@ async function main() {
       ]);
     db = new PrismaClient();
     const result = await initializeRecoveryComposites(
-      { ...input, scenario },
+      { ...input, scenario, format },
       db,
     );
     console.log(JSON.stringify(result, null, 2));

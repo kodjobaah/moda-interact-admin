@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
 import { commonDefinition } from "../fixtures/arch075-common-layout";
+import { makeImmutableAuthoringRecord } from "../../src/lib/admin/whatsapp-templates/authoring/compiler";
+import { templateHash } from "../../src/lib/admin/whatsapp-templates/authoring/identifiers";
+import { verifyFrozenTemplateProjection } from "../../src/lib/admin/whatsapp-templates/authoring/frozen-projection";
+import type { ImmutableAuthoringRecord } from "../../src/lib/admin/whatsapp-templates/authoring/types";
 import { initializeRecoveryComposites } from "../../src/lib/admin/whatsapp-templates/workflow/initialize-composites";
 
 test("plans and creates all six composite drafts, then reuses the saved versions", async (t) => {
@@ -72,21 +76,80 @@ test("plans and creates all six composite drafts, then reuses the saved versions
     plan.results.map(({ version }) => version?.definitionId),
   );
   assert.ok(applied.results.every(({ action }) => action === "CREATED"));
-  for (const row of rows) {
+  function assertCopy(row: (typeof rows)[number], role?: string) {
     const [locale] = row.locales as Array<{
-      localeAst: {
-        prepared: { parameterBindings: { headerMediaRole: string } };
-      };
+      localeAst: ImmutableAuthoringRecord;
+      contentHash: string;
     }>;
+    const { authoring, prepared } = locale.localeAst;
+    assert.equal(authoring.family, "META_RECOVERY");
+    assert.equal(prepared.family, "META_RECOVERY");
+    assert.equal(prepared.parameterBindings.headerMediaRole, role);
     assert.equal(
-      locale.localeAst.prepared.parameterBindings.headerMediaRole,
-      "OUTREACH_COMPOSITE",
+      prepared.parameterBindings.body.filter(
+        ({ variable }) => variable === "shop.name",
+      ).length,
+      role ? 0 : 1,
     );
+    const body = prepared.components.find(
+      (component) => component.type === "BODY",
+    )?.text;
+    assert.ok(typeof body === "string");
+    if (role) {
+      assert.match(body, /^(Your checkout|A reminder)/);
+      assert.doesNotMatch(body, /Custom shop divider/);
+      for (const link of ["shop.websiteUrl", "checkout.url"])
+        assert.equal(
+          prepared.parameterBindings.body.filter(
+            ({ variable }) => variable === link,
+          ).length,
+          1,
+        );
+    } else {
+      assert.match(body, /^Welcome to /);
+    }
+    return locale;
   }
+  for (const row of rows) assertCopy(row, "OUTREACH_COMPOSITE");
   const repeated = await initializeRecoveryComposites(
     { ...input, mode: "APPLY" },
     db,
   );
   assert.ok(repeated.results.every(({ action }) => action === "REUSE"));
   assert.equal(rows.length, 6);
+
+  const imageLocale = assertCopy(rows[0], "OUTREACH_COMPOSITE");
+  const revised = imageLocale.localeAst.authoring;
+  assert.equal(revised.family, "META_RECOVERY");
+  imageLocale.localeAst = makeImmutableAuthoringRecord({
+    ...revised,
+    shopIdentityInImage: undefined,
+  });
+  imageLocale.contentHash = templateHash(imageLocale.localeAst.prepared);
+  assert.equal(
+    verifyFrozenTemplateProjection(
+      imageLocale.localeAst,
+      imageLocale.contentHash,
+    ),
+    imageLocale.localeAst.prepared,
+  );
+  const replacement = await initializeRecoveryComposites(
+    { ...input, scenario: "INITIAL_NO_OFFER" },
+    db,
+  );
+  assert.equal(replacement.results[0].action, "WOULD_CREATE");
+  assert.equal(replacement.results[0].versions[0].reusable, false);
+
+  const textInput = {
+    ...input,
+    mode: "APPLY" as const,
+    format: "TEXT" as const,
+  };
+  const text = await initializeRecoveryComposites(textInput, db);
+  assert.ok(text.results.every(({ action }) => action === "CREATED"));
+  assert.equal(rows.length, 12);
+  for (const row of rows.slice(6)) assertCopy(row);
+  const repeatedText = await initializeRecoveryComposites(textInput, db);
+  assert.ok(repeatedText.results.every(({ action }) => action === "REUSE"));
+  assert.equal(rows.length, 12);
 });

@@ -93,6 +93,7 @@ export function validateTemplateStructure(
             "promotionTarget",
             "buttons",
             "shopBrandMediaRole",
+            "shopIdentityInImage",
             "commonLayout",
           ]
         : [
@@ -302,6 +303,15 @@ export function validateTemplateStructure(
   )
     fail("body", "Body cannot be empty.");
   if (meta) {
+    if (
+      raw.shopIdentityInImage !== undefined &&
+      (raw.shopIdentityInImage !== true ||
+        raw.shopBrandMediaRole !== "OUTREACH_COMPOSITE")
+    )
+      fail(
+        "shopIdentityInImage",
+        "Image-only shop identity requires an outreach composite.",
+      );
     if (raw.shopBrandMediaRole === "OUTREACH_COMPOSITE") {
       if (!trustedCommonLayout)
         fail(
@@ -660,18 +670,27 @@ export function validateTemplateStructure(
   ) {
     try {
       const draft = raw as unknown as MetaTemplateAst;
+      const bindings = projectMetaBody(draft).bindings;
+      if (
+        draft.shopIdentityInImage &&
+        bindings.some(({ variable }) => variable === "shop.name")
+      )
+        fail(
+          "body",
+          "The outreach composite already shows the shop name. Remove the shop.name binding from the message body.",
+        );
       if (
         !hasOutreachCompositeBindings({
           schemaVersion: 1,
           headerMediaRole: draft.shopBrandMediaRole,
           promotionTarget: draft.promotionTarget,
           header: [],
-          body: projectMetaBody(draft).bindings,
+          body: bindings,
         })
       )
         fail(
           "body",
-          "Outreach composites require the shop name, exactly one basket summary, and exactly one shop website and checkout URL in the visible Meta BODY. Merchant branding must not be required.",
+          "Outreach composites require exactly one basket summary, and exactly one shop website and checkout URL in the visible Meta BODY. Merchant branding must not be required.",
         );
     } catch (error) {
       fail(

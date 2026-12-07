@@ -41,7 +41,11 @@ export function verifyFrozenTemplateProjection(
       draft.family === "META_RECOVERY" ? commonMetaBody(draft) : [],
     ),
   ];
-  if (draft.family === "META_RECOVERY" && draft.commonLayout) {
+  if (
+    draft.family === "META_RECOVERY" &&
+    draft.commonLayout &&
+    !draft.shopIdentityInImage
+  ) {
     projections.push(
       prepareValidatedTemplateProjection(
         draft,

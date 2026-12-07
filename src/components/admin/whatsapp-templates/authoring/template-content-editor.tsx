@@ -58,7 +58,11 @@ export function TemplateContentEditor({
                 name="metaHeaderFormat"
                 checked={!draft.shopBrandMediaRole}
                 onChange={() =>
-                  onChange({ ...draft, shopBrandMediaRole: undefined })
+                  onChange({
+                    ...draft,
+                    shopBrandMediaRole: undefined,
+                    shopIdentityInImage: undefined,
+                  })
                 }
               />
               Text or no header
@@ -117,6 +121,10 @@ export function TemplateContentEditor({
                   ...draft,
                   header: [],
                   shopBrandMediaRole,
+                  shopIdentityInImage:
+                    shopBrandMediaRole === "OUTREACH_COMPOSITE"
+                      ? true
+                      : undefined,
                   ...(shopBrandMediaRole === "OUTREACH_COMPOSITE" &&
                   !draft.footer.length
                     ? {

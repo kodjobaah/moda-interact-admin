@@ -51,6 +51,7 @@ export type MetaTemplateAst = {
   header: ContentNode[];
   /** Exclusive IMAGE header binding. Merchant-specific URLs are never persisted in the AST. */
   shopBrandMediaRole?: HeaderMediaRole;
+  shopIdentityInImage?: true;
   commonLayout?: CommonRecoveryLayoutReference;
   body: ContentNode[];
   footer: TextNode[];

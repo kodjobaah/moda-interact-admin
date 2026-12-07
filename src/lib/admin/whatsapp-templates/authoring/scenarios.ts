@@ -1,3 +1,7 @@
+import {
+  localizedInitialReplyNodes,
+  splitInitialReplyBody,
+} from "./initial-reply-instructions";
 import type { MetaTemplateAst } from "./types";
 /** Reviewed body-only suggestions. Selecting one creates an unsaved draft, never a registration or offer. */
 export const RECOVERY_SCENARIOS: ReadonlyArray<{
@@ -284,6 +288,31 @@ export const RECOVERY_SCENARIOS: ReadonlyArray<{
     },
   },
 ];
+
+/** The common header already identifies the merchant in each reviewed scenario. */
+export function scenarioBodyWithCommonLayout(draft: MetaTemplateAst) {
+  if (draft.stage === "INITIAL") {
+    const parts = splitInitialReplyBody(
+      draft.body,
+      draft.promotionTarget,
+      "en",
+      false,
+    );
+    if (!parts) throw new Error("Invalid reviewed initial scenario body.");
+    return [
+      ...parts.body,
+      ...localizedInitialReplyNodes("en", draft.promotionTarget, true),
+    ];
+  }
+  return [
+    {
+      type: "text" as const,
+      value: "A reminder about your checkout.\n\nOriginal abandoned basket: ",
+    },
+    ...draft.body.slice(3),
+  ];
+}
+
 export function scenarioLabel(
   stage: string | null,
   offer: string | null,

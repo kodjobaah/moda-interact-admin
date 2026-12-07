@@ -2,7 +2,10 @@
 import type { CommonLayoutChoice } from "@/lib/admin/whatsapp-templates/authoring/common-layout-reads";
 import { applyCommonLayoutChoice } from "@/lib/admin/whatsapp-templates/authoring/draft-operations";
 import type { TemplateAst } from "@/lib/admin/whatsapp-templates/authoring/types";
-import { RECOVERY_SCENARIOS } from "@/lib/admin/whatsapp-templates/authoring/scenarios";
+import {
+  RECOVERY_SCENARIOS,
+  scenarioBodyWithCommonLayout,
+} from "@/lib/admin/whatsapp-templates/authoring/scenarios";
 
 export function CommonLayoutSelector({
   draft,
@@ -92,11 +95,17 @@ export function CommonLayoutSelector({
               return;
             onChange({
               ...structuredClone(selected.draft),
+              ...(draft.commonLayout
+                ? { body: scenarioBodyWithCommonLayout(selected.draft) }
+                : {}),
               header: draft.header,
               footer: draft.footer,
               buttons: draft.buttons,
               ...(draft.shopBrandMediaRole
                 ? { shopBrandMediaRole: draft.shopBrandMediaRole }
+                : {}),
+              ...(draft.shopBrandMediaRole === "OUTREACH_COMPOSITE"
+                ? { shopIdentityInImage: true }
                 : {}),
               ...(draft.commonLayout
                 ? { commonLayout: draft.commonLayout }
