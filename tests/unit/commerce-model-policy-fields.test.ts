@@ -63,7 +63,7 @@ test("Field-level errors reject invalid numbers, unsupported deadline and empty 
   assert.throws(
     () =>
       parseLivePlatformBudgetForm(
-        form({ ...valid, initialOutreachToolCalls: "65" }),
+        form({ ...valid, initialOutreachToolCalls: "9007199254740992" }),
       ),
     /Correct the highlighted/,
   );
@@ -120,7 +120,7 @@ test("a cached two-field Platform form is rejected rather than resetting the out
 });
 
 test("initial outreach calls accept only safe integers within the existing runtime range", () => {
-  for (const value of [1, 64]) {
+  for (const value of [1, 64, 65]) {
     assert.equal(
       parseLivePlatformBudgetForm(
         form({ ...valid, initialOutreachToolCalls: String(value) }),
@@ -143,7 +143,6 @@ test("initial outreach calls accept only safe integers within the existing runti
     "0",
     "-1",
     "1.5",
-    "65",
     "",
     "Infinity",
     "1e1",
@@ -159,15 +158,7 @@ test("initial outreach calls accept only safe integers within the existing runti
         Boolean(error.fieldErrors.initialOutreachToolCalls),
     );
   }
-  for (const value of [
-    0,
-    -1,
-    1.5,
-    65,
-    null,
-    "16",
-    Number.MAX_SAFE_INTEGER + 1,
-  ]) {
+  for (const value of [0, -1, 1.5, null, "16", Number.MAX_SAFE_INTEGER + 1]) {
     assert.throws(() =>
       readCommerceModelBudget(
         {

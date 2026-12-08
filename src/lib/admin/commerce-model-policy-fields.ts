@@ -1,7 +1,6 @@
 /** Versioned, allowlisted CommerceAgent budget descriptors shared by Admin policy editors. */
 export const COMMERCE_MODEL_BUDGET_SCHEMA_VERSION = 1 as const;
 export const LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS = 90_000;
-export const MAX_INITIAL_OUTREACH_TOOL_CALLS = 64;
 
 export const COMMERCE_MODEL_BUDGET_FIELDS = [
   {
@@ -23,7 +22,7 @@ export const COMMERCE_MODEL_BUDGET_FIELDS = [
     label: "Initial outreach tool calls",
     unit: "calls",
     description:
-      "Maximum Commerce tools the initial outreach evaluator may call for one checkout. This does not change ordinary conversation turns.",
+      "Requested call budget for initial outreach. The maximum in Recovery execution policy applies to the effective budget.",
   },
 ] as const;
 
@@ -79,8 +78,7 @@ export function readCommerceModelBudget(
     !positiveSafeInteger(source.deadlineMs) ||
     !positiveSafeInteger(source.outputTokens) ||
     (source.initialOutreachToolCalls !== undefined &&
-      (!positiveSafeInteger(source.initialOutreachToolCalls) ||
-        source.initialOutreachToolCalls > MAX_INITIAL_OUTREACH_TOOL_CALLS))
+      !positiveSafeInteger(source.initialOutreachToolCalls))
   ) {
     throw new Error("CommerceAgent policy contains invalid budget values.");
   }
@@ -108,13 +106,6 @@ function parseField(
   if (key === "deadlineMs" && parsed > LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS) {
     errors[key] =
       `The live Background execution envelope currently supports at most ${LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS} ms. A larger budget requires a coordinated runtime change.`;
-  }
-  if (
-    key === "initialOutreachToolCalls" &&
-    parsed > MAX_INITIAL_OUTREACH_TOOL_CALLS
-  ) {
-    errors[key] =
-      `Initial outreach tool calls cannot exceed ${MAX_INITIAL_OUTREACH_TOOL_CALLS}.`;
   }
   return parsed;
 }

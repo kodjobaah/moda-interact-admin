@@ -48,8 +48,7 @@ export function isNewPlanBudgetDraftValid(draft: NewPlanBudgetDraft): boolean {
     return (
       /^[1-9]\d*$/.test(value) &&
       Number.isSafeInteger(n) &&
-      (key !== "deadlineMs" || n <= LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS) &&
-      (key !== "initialOutreachToolCalls" || n <= 64)
+      (key !== "deadlineMs" || n <= LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS)
     );
   });
 }

@@ -66,7 +66,7 @@ test("another valid Shop ID is rejected against the trusted selection", () => {
 });
 
 test("a Merchant outreach override is bounded and does not copy inherited budgets", () => {
-  for (const value of ["1", "64"]) {
+  for (const value of ["1", "64", "65"]) {
     assert.deepEqual(
       parseLiveShopBudgetForm(
         makeForm({
@@ -93,15 +93,7 @@ test("a Merchant outreach override is bounded and does not copy inherited budget
     ).budget,
     { outputTokens: 1200 },
   );
-  for (const value of [
-    "0",
-    "-1",
-    "1.5",
-    "65",
-    "",
-    "Infinity",
-    "9007199254740992",
-  ]) {
+  for (const value of ["0", "-1", "1.5", "", "Infinity", "9007199254740992"]) {
     assert.throws(() =>
       parseLiveShopBudgetForm(
         makeForm({

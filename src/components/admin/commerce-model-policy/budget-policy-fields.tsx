@@ -66,9 +66,6 @@ export function BudgetPolicyFields({
                 name={enabled ? field.key : undefined}
                 type="number"
                 min="1"
-                max={
-                  field.key === "initialOutreachToolCalls" ? "64" : undefined
-                }
                 step="1"
                 inputMode="numeric"
                 value={enabled ? (values[field.key] ?? "") : ""}

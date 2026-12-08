@@ -230,6 +230,103 @@ test("PostgreSQL: an admitted multipart root requires confirmed delivery of ever
   assert.equal(unresolved.unresolvedPartDispatches, 1);
 });
 
+test("PostgreSQL: a definitely rejected multipart send with an unsent tail clears the dispatch blockers", async () => {
+  const { shop, conversation } = await fixture("SHOPIFY", "131026");
+  const root = await db.conversationMessage.create({
+    data: {
+      conversationId: conversation.id,
+      direction: "OUTBOUND",
+      senderType: "AGENT",
+      status: "FAILED",
+      content: "Disposable multipart response",
+      outboundPresentation: { kind: "RECOVERY_MULTIPART_PREPARATION" },
+      providerDispatchKey: `multipart-failed-${shop.id}`,
+      providerDispatchAdmittedAt: activityAt,
+      providerFailureCode: "multipart_partial_failure",
+      failedAt,
+    },
+  });
+  const common = {
+    messageId: root.id,
+    payload: {},
+    payloadDigest: "a".repeat(64),
+    sourceIdentity: {},
+    deadlineAt: failedAt,
+    providerAccountId: "101",
+    providerPhoneNumberId: "202",
+  };
+  const head = await db.conversationDeliveryPart.create({
+    data: {
+      ...common,
+      ordinal: 0,
+      role: "HEADER",
+      state: "FAILED",
+      providerDispatchKey: `multipart-head-${shop.id}`,
+      providerDispatchAdmittedAt: activityAt,
+      failedAt,
+      failureCode: "multipart_provider_rejected",
+    },
+  });
+  const tail = await db.conversationDeliveryPart.create({
+    data: {
+      ...common,
+      ordinal: 1,
+      role: "ANSWER",
+      state: "CANCELLED",
+      cancelledAt: failedAt,
+      failureCode: "multipart_partial_failure",
+    },
+  });
+  async function blockers() {
+    const { unresolvedProviderDispatches, unresolvedPartDispatches } =
+      await readResetDeliveryScope(db, shop.id).then(publicResetInventory);
+    return [unresolvedProviderDispatches, unresolvedPartDispatches];
+  }
+
+  assert.deepEqual(await blockers(), [0, 0]);
+  await db.conversationDeliveryPart.update({
+    where: { id: tail.id },
+    data: { providerDispatchKey: `ambiguous-tail-${shop.id}` },
+  });
+  assert.deepEqual(await blockers(), [1, 1]);
+  await db.conversationDeliveryPart.update({
+    where: { id: tail.id },
+    data: { providerDispatchKey: null },
+  });
+
+  for (const headEvidence of [
+    {
+      state: "UNKNOWN",
+      unknownAt: failedAt,
+      failureCode: "multipart_provider_unknown",
+    },
+    { state: "FAILED", unknownAt: null, failureCode: "unclassified_failure" },
+  ]) {
+    await db.conversationDeliveryPart.update({
+      where: { id: head.id },
+      data: headEvidence,
+    });
+    assert.deepEqual(await blockers(), [1, 1]);
+  }
+
+  await db.conversationDeliveryPart.update({
+    where: { id: head.id },
+    data: {
+      providerMessageId: `wamid-${shop.id}-failed`,
+      failureCode: "131026",
+    },
+  });
+  assert.deepEqual(await blockers(), [0, 0]);
+
+  for (const failureCode of ["131049", "131050"]) {
+    await db.conversationDeliveryPart.update({
+      where: { id: head.id },
+      data: { failureCode },
+    });
+    assert.deepEqual(await blockers(), [1, 0]);
+  }
+});
+
 test("PostgreSQL: strict rehearsal refuses unresolved 131049; copy-only rehearsal verifies deletion and retains Woo data", async () => {
   await assertIsolatedRehearsal(db, {}, process.env);
   const target = await fixture("SHOPIFY", "131049");

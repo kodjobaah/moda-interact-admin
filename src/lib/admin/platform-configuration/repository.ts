@@ -61,13 +61,21 @@ export async function readConfiguration(
     };
   const { validateConfiguration } = await import("./contracts");
   const storedValue = row.value;
-  // Existing saved revisions inherit only the newly introduced retry fields.
+  // Existing revisions inherit fields introduced after they were saved.
+  const policyDefaults =
+    key === DELIVERY_CONTINUITY_KEY
+      ? INBOUND_REPLY_RETRY_DEFAULTS
+      : key === "commerce.recoveryExecution"
+        ? {
+            initialOutreachMaxToolCalls:
+              contract.defaults?.initialOutreachMaxToolCalls,
+          }
+        : {};
   const policyValue =
-    key === DELIVERY_CONTINUITY_KEY &&
     storedValue &&
     typeof storedValue === "object" &&
     !Array.isArray(storedValue)
-      ? { ...INBOUND_REPLY_RETRY_DEFAULTS, ...storedValue }
+      ? { ...policyDefaults, ...storedValue }
       : storedValue;
   const result = validateConfiguration(contract, policyValue);
   const safeRecord =

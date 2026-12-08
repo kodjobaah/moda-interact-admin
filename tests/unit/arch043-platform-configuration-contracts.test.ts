@@ -56,7 +56,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    57,
+    58,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -265,4 +265,36 @@ test("existing delivery continuity revisions read with the new retry defaults", 
     inboundReplyRetryDelayMs,
   });
   assert.equal(validateConfiguration(registry.get(key)!, stored).ok, false);
+});
+
+test("existing recovery execution revisions inherit the configurable outreach ceiling", async () => {
+  const { readConfiguration } =
+    await import("../../src/lib/admin/platform-configuration/repository.ts");
+  const key = "commerce.recoveryExecution";
+  const contract = registry.get(key)!;
+  const { initialOutreachMaxToolCalls, ...legacy } = contract.defaults!;
+  const db = {
+    platformConfiguration: {
+      findUnique: async () => ({
+        value: legacy,
+        version: 5,
+        updatedAt: new Date(),
+        updatedBy: "admin",
+      }),
+    },
+  };
+  const snapshot = await readConfiguration(db as never, "test", key, registry);
+  assert.equal(snapshot.invalidStoredValue, false);
+  assert.deepEqual(snapshot.value, { ...legacy, initialOutreachMaxToolCalls });
+
+  const policy = {
+    ...legacy,
+    initialOutreachToolCalls: 80,
+    initialOutreachMaxToolCalls: 96,
+    initialOutreachMaxProductDetailReads: 72,
+  };
+  assert.deepEqual(validateConfiguration(contract, policy), {
+    ok: true,
+    values: policy,
+  });
 });

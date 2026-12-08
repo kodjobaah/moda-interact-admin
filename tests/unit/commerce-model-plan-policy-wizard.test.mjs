@@ -238,7 +238,7 @@ test("wizard serializes only an enabled outreach override and validates its reas
   });
   draft.overrides.initialOutreachToolCalls = true;
   draft.reason = "Bound checkout evaluation";
-  for (const value of ["1", "64"]) {
+  for (const value of ["1", "64", "65"]) {
     draft.values.initialOutreachToolCalls = value;
     assert.equal(policy.isNewPlanBudgetDraftValid(draft), true);
     assert.deepEqual(JSON.parse(policy.serializeNewPlanBudgetDraft(draft)), {
@@ -246,15 +246,7 @@ test("wizard serializes only an enabled outreach override and validates its reas
       reason: draft.reason,
     });
   }
-  for (const value of [
-    "0",
-    "-1",
-    "1.5",
-    "65",
-    "",
-    "Infinity",
-    "9007199254740992",
-  ]) {
+  for (const value of ["0", "-1", "1.5", "", "Infinity", "9007199254740992"]) {
     draft.values.initialOutreachToolCalls = value;
     assert.equal(policy.isNewPlanBudgetDraftValid(draft), false);
   }

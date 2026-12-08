@@ -86,7 +86,7 @@ test("A requested override must be a valid number with a supported deadline", ()
 });
 
 test("outreach override is independently bounded and clearing it leaves other fields intact", () => {
-  for (const value of ["1", "64"]) {
+  for (const value of ["1", "64", "65"]) {
     assert.deepEqual(
       parseLivePlanBudgetForm(
         form({
@@ -113,15 +113,7 @@ test("outreach override is independently bounded and clearing it leaves other fi
     ).budget,
     { outputTokens: 1200 },
   );
-  for (const value of [
-    "",
-    "0",
-    "-1",
-    "1.5",
-    "65",
-    "Infinity",
-    "9007199254740992",
-  ]) {
+  for (const value of ["", "0", "-1", "1.5", "Infinity", "9007199254740992"]) {
     assert.throws(
       () =>
         parseLivePlanBudgetForm(
@@ -136,7 +128,7 @@ test("outreach override is independently bounded and clearing it leaves other fi
         Boolean(error.fieldErrors.initialOutreachToolCalls),
     );
   }
-  for (const value of [0, 1.5, 65, null, "16"])
+  for (const value of [0, 1.5, Number.MAX_SAFE_INTEGER + 1, null, "16"])
     assert.throws(() =>
       readSparseCommerceBudget({ initialOutreachToolCalls: value }, 1),
     );

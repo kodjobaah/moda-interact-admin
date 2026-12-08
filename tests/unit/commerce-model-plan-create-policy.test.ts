@@ -72,7 +72,7 @@ test("unknown fields and structural tampering are rejected", () => {
 });
 
 test("a new plan accepts a reasoned bounded outreach-only override", () => {
-  for (const value of ["1", "64"]) {
+  for (const value of ["1", "64", "65"]) {
     assert.deepEqual(
       parseCreatePlanPolicyDraft(
         JSON.stringify({
@@ -90,7 +90,6 @@ test("a new plan accepts a reasoned bounded outreach-only override", () => {
     "0",
     "-1",
     "1.5",
-    "65",
     "",
     "Infinity",
     "9007199254740992",

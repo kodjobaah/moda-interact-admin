@@ -24,6 +24,45 @@ allowances AS (
      OR "creditReservationId" IN (SELECT id FROM reservations)
 ),
 parts AS (SELECT * FROM whatsapp."ConversationDeliveryPart" WHERE "messageId" IN (SELECT id FROM messages)),
+-- Background uses this exact failure marker only for a known rejection.
+-- Transport uncertainty has a different state and never satisfies this proof.
+confirmed_rejected_parts AS (
+  SELECT p.id FROM parts p
+  WHERE p.state='FAILED' AND p."failureCode"='multipart_provider_rejected'
+    AND p."providerDispatchKey" IS NOT NULL
+    AND p."providerDispatchAdmittedAt" IS NOT NULL
+    AND p."failedAt" IS NOT NULL
+    AND p."providerMessageId" IS NULL AND p."acknowledgedAt" IS NULL
+    AND p."unknownAt" IS NULL AND p."cancelledAt" IS NULL
+    AND p."deliveredAt" IS NULL AND p."readAt" IS NULL
+),
+-- A failed root has no Meta ID of its own. Each physical part must have a
+-- terminal outcome or proof that it was cancelled before provider admission.
+confirmed_failed_multipart_roots AS (
+  SELECT m.id FROM messages m
+  WHERE m.direction='OUTBOUND' AND m.status='FAILED'
+    AND m."outboundPresentation"->>'kind'='RECOVERY_MULTIPART_PREPARATION'
+    AND m."providerFailureCode"='multipart_partial_failure'
+    AND m."providerDispatchKey" IS NOT NULL AND m."providerDispatchAdmittedAt" IS NOT NULL
+    AND m."providerMessageId" IS NULL AND m."failedAt" IS NOT NULL
+    AND m."deliveredAt" IS NULL AND m."readAt" IS NULL
+    AND EXISTS (SELECT 1 FROM parts p WHERE p."messageId"=m.id AND p.state='FAILED')
+    AND NOT EXISTS (
+      SELECT 1 FROM parts p WHERE p."messageId"=m.id AND NOT (
+        p.id IN (SELECT id FROM confirmed_rejected_parts)
+        OR (p."providerMessageId" IS NOT NULL AND (
+          (p.state IN ('DELIVERED','READ') AND (p."deliveredAt" IS NOT NULL OR p."readAt" IS NOT NULL))
+          OR (p.state='FAILED' AND p."failedAt" IS NOT NULL AND p."deliveredAt" IS NULL AND p."readAt" IS NULL
+            AND COALESCE(p."failureCode",'') NOT IN ('131049','131050'))
+        ))
+        OR (p.state='CANCELLED' AND p."cancelledAt" IS NOT NULL
+          AND p."providerDispatchKey" IS NULL AND p."providerDispatchAdmittedAt" IS NULL
+          AND p."providerMessageId" IS NULL AND p."acknowledgedAt" IS NULL
+          AND p."unknownAt" IS NULL AND p."failedAt" IS NULL
+          AND p."deliveredAt" IS NULL AND p."readAt" IS NULL)
+      )
+    )
+),
 -- Multipart admission records a root permit. Provider delivery belongs to the parts.
 -- Require every physical part to carry its own confirmed positive outcome.
 confirmed_multipart_roots AS (
@@ -84,8 +123,8 @@ jsonb_build_object(
   'providerOptOutFailures', (SELECT count(*) FROM messages WHERE "providerFailureCode"='131050'),
   'retainedNoContactPhones', (SELECT count(*) FROM phones WHERE "whatsappNoContact" OR "whatsappConsentDecision"='REVOKED'),
   'activeRecipientSuppressions', (SELECT count(*) FROM whatsapp."WhatsAppRecipientReachability" WHERE "shopId"=$1 AND ("suppressUntil">CURRENT_TIMESTAMP OR "lastProviderFailureCode"='131050')),
-  'unresolvedProviderDispatches', (SELECT count(*) FROM messages WHERE direction='OUTBOUND' AND ("providerDispatchAdmittedAt" IS NOT NULL OR "providerDispatchKey" IS NOT NULL OR "providerMessageId" IS NOT NULL OR "sentAt" IS NOT NULL) AND NOT ("providerMessageId" IS NOT NULL AND ((status IN ('DELIVERED','READ') AND ("deliveredAt" IS NOT NULL OR "readAt" IS NOT NULL)) OR (status='FAILED' AND "failedAt" IS NOT NULL AND "deliveredAt" IS NULL AND "readAt" IS NULL))) AND id NOT IN (SELECT id FROM confirmed_multipart_roots)),
-  'unresolvedPartDispatches', (SELECT count(*) FROM parts WHERE ("providerDispatchAdmittedAt" IS NOT NULL OR "providerMessageId" IS NOT NULL OR "acknowledgedAt" IS NOT NULL OR "providerDispatchKey" IS NOT NULL) AND NOT ("providerMessageId" IS NOT NULL AND ((state IN ('DELIVERED','READ') AND ("deliveredAt" IS NOT NULL OR "readAt" IS NOT NULL)) OR (state='FAILED' AND "failedAt" IS NOT NULL AND "deliveredAt" IS NULL AND "readAt" IS NULL)))),
+  'unresolvedProviderDispatches', (SELECT count(*) FROM messages WHERE direction='OUTBOUND' AND ("providerDispatchAdmittedAt" IS NOT NULL OR "providerDispatchKey" IS NOT NULL OR "providerMessageId" IS NOT NULL OR "sentAt" IS NOT NULL) AND NOT ("providerMessageId" IS NOT NULL AND ((status IN ('DELIVERED','READ') AND ("deliveredAt" IS NOT NULL OR "readAt" IS NOT NULL)) OR (status='FAILED' AND "failedAt" IS NOT NULL AND "deliveredAt" IS NULL AND "readAt" IS NULL))) AND id NOT IN (SELECT id FROM confirmed_multipart_roots UNION ALL SELECT id FROM confirmed_failed_multipart_roots)),
+  'unresolvedPartDispatches', (SELECT count(*) FROM parts WHERE ("providerDispatchAdmittedAt" IS NOT NULL OR "providerMessageId" IS NOT NULL OR "acknowledgedAt" IS NOT NULL OR "providerDispatchKey" IS NOT NULL) AND NOT ("providerMessageId" IS NOT NULL AND ((state IN ('DELIVERED','READ') AND ("deliveredAt" IS NOT NULL OR "readAt" IS NOT NULL)) OR (state='FAILED' AND "failedAt" IS NOT NULL AND "deliveredAt" IS NULL AND "readAt" IS NULL))) AND id NOT IN (SELECT id FROM confirmed_rejected_parts)),
   'crossMerchantRepairEvidence', (SELECT count(*) FROM commerce."RecoveryOutreachRetryAutomaticRepairEvidence" e WHERE e."intentId" NOT IN (SELECT id FROM intents) AND (e."evidenceMessageId" IN (SELECT id FROM messages) OR e."evidenceReceiptId" IN (SELECT r.id FROM whatsapp."ConversationDeliveryStatusReceipt" r WHERE r."partId" IN (SELECT id FROM parts) UNION SELECT id FROM root_receipts))),
   'crossMerchantReferences', (
     (SELECT count(*) FROM conversations c WHERE (c."shopId" IS NOT NULL AND c."shopId"<>$1) OR (c."customerId" IS NOT NULL AND c."customerId" NOT IN (SELECT id FROM customers)) OR (c."checkoutRecoveryId" IS NOT NULL AND c."checkoutRecoveryId" NOT IN (SELECT id FROM recoveries))) +

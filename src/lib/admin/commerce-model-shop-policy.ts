@@ -1,7 +1,6 @@
 import type { CommerceEnvironment, Prisma } from "@prisma/client";
 import {
   COMMERCE_MODEL_BUDGET_FIELDS,
-  MAX_INITIAL_OUTREACH_TOOL_CALLS,
   readCommerceModelBudget,
   type CommerceModelBudget,
 } from "./commerce-model-policy-fields.ts";
@@ -125,9 +124,7 @@ function readSparseShopBudget(
     if (
       typeof number !== "number" ||
       !Number.isSafeInteger(number) ||
-      number <= 0 ||
-      (field.key === "initialOutreachToolCalls" &&
-        number > MAX_INITIAL_OUTREACH_TOOL_CALLS)
+      number <= 0
     ) {
       throw new Error("CommerceAgent Merchant policy contains invalid values.");
     }
