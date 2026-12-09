@@ -14,6 +14,8 @@ export function parseOptions(argv) {
   const values = new Map();
   const flags = new Set([
     "--confirm-test-data",
+    "--customers-only",
+    "--keep-no-contact-customers",
     "--confirm-workers-stopped",
     "--external-assets-handled",
     "--allow-remote-development-db",
@@ -63,6 +65,14 @@ export function parseOptions(argv) {
       values.get("--confirm-immutable-consent-purge"),
     ),
   };
+  if (values.has("--customers-only")) {
+    options.customersOnly = true;
+  }
+  if (values.has("--keep-no-contact-customers")) {
+    if (!options.customersOnly)
+      throw new Error("--keep-no-contact-customers requires --customers-only.");
+    options.keepNoContactCustomers = true;
+  }
   // Keep ordinary development CLI options backward-compatible.
   if (values.has("--prelaunch-production-reset"))
     options.prelaunchProductionReset = true;
@@ -181,7 +191,7 @@ export function validateDeletion(options, shop, inventory, env) {
       );
     }
   }
-  validateDeletionInventory(options, inventory);
+  if (!options.customersOnly) validateDeletionInventory(options, inventory);
 }
 
 // Repeat the data-dependent acknowledgements on each fresh transaction, not

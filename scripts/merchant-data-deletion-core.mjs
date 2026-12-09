@@ -21,8 +21,11 @@ export async function deleteImmutableWooConsentEvidence(
   shopId,
   erase,
   confirmed,
+  retainedCustomerIds = [],
 ) {
   const where = byShop(shopId);
+  if (retainedCustomerIds.length)
+    where.where.customerId = { notIn: retainedCustomerIds };
   const count = await tx.whatsAppConsentEvidence.count(where);
   if (count > 0 && !confirmed) {
     throw new Error(

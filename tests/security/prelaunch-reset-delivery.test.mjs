@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { clearCustomerData } from "../../scripts/merchant-customer-cleanup.mjs";
 import {
   readResetDeliveryScope,
   publicResetInventory,
@@ -498,4 +499,157 @@ esac
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a customer-only rehearsal cannot authorize a full merchant reset", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "moda-customer-reset-"));
+  try {
+    const backup = join(dir, "database.dump");
+    const shop = { id: "shop-one", domain: "one.myshopify.com" };
+    writeFileSync(backup, "synthetic rehearsal archive");
+    await writeRehearsalManifest(backup, [shop], false, true);
+    await verifyRehearsalManifest(backup, shop, false, true);
+    await assert.rejects(
+      verifyRehearsalManifest(backup, shop),
+      /does not match/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("customer reset deletes only scoped customer records and retains funding history", async () => {
+  const before = scope();
+  const after = structuredClone(before);
+  for (const key of [
+    "customers",
+    "checkoutRecoveries",
+    "conversations",
+    "recoveryOutreachAttempts",
+  ]) {
+    after.ids[key] = [];
+  }
+  const queries = [before, after];
+  const deleted = [];
+  const delegate = (name, count = 1) => ({
+    deleteMany: async (args) => {
+      deleted.push([name, args]);
+      return { count };
+    },
+  });
+  const db = {
+    $queryRawUnsafe: async (_sql, shopId) => {
+      assert.equal(shopId, "shop-one");
+      return [queries.shift()];
+    },
+    $queryRaw: async () => [
+      {
+        noContactCustomerIds: [],
+        unfinishedTurns: 0,
+        reservedRecoveryFunding: 0,
+      },
+    ],
+    $executeRawUnsafe: async (_sql, ids) => {
+      assert.deepEqual(JSON.parse(ids), before.ids.rootDeliveryReceipts);
+      return 1;
+    },
+    whatsAppConsentEvidence: {
+      ...delegate("consent", 0),
+      count: async () => 0,
+    },
+    merchantConversationSendCommand: delegate("commands"),
+    recoveryOutreachAttempt: delegate("outreachAttempts"),
+    conversation: {
+      deleteMany: async (args) => {
+        assert.equal(deleted.at(-1)?.[0], "outreachAttempts");
+        return delegate("conversations").deleteMany(args);
+      },
+    },
+    checkoutRecovery: delegate("recoveries"),
+    customer: delegate("customers"),
+  };
+  const shop = { id: "shop-one", platform: "SHOPIFY" };
+  const result = await clearCustomerData(db, shop, {});
+  assert.deepEqual(result, {
+    whatsAppConsentEvidence: 0,
+    rootDeliveryReceipts: 1,
+    merchantConversationSendCommand: 1,
+    recoveryOutreachAttempt: 1,
+    conversation: 1,
+    checkoutRecovery: 1,
+    customer: 1,
+    retainedNoContactCustomers: 0,
+  });
+  assert.deepEqual(deleted, [
+    ["consent", { where: { shopId: "shop-one" } }],
+    [
+      "commands",
+      {
+        where: {
+          shopId: "shop-one",
+          conversationId: { in: before.ids.conversations },
+        },
+      },
+    ],
+    [
+      "outreachAttempts",
+      {
+        where: {
+          id: { in: before.ids.recoveryOutreachAttempts },
+          checkoutRecoveryId: { in: before.ids.checkoutRecoveries },
+        },
+      },
+    ],
+    ["conversations", { where: { id: { in: before.ids.conversations } } }],
+    ["recoveries", { where: { shopId: "shop-one" } }],
+    ["customers", { where: { shopId: "shop-one" } }],
+  ]);
+
+  deleted.length = 0;
+  queries.push(before);
+  db.$queryRaw = async () => [{ noContactCustomerIds: [], unfinishedTurns: 1 }];
+  await assert.rejects(clearCustomerData(db, shop, {}), /unfinishedTurns/);
+  assert.deepEqual(deleted, []);
+
+  const protectedId = "protected-customer";
+  before.ids.customers.push(protectedId);
+  before.blockers.retainedNoContactPhones = 1;
+  before.blockers.activeRecipientSuppressions = 1;
+  after.ids.customers.push(protectedId);
+  db.$queryRaw = async () => [
+    { noContactCustomerIds: [protectedId], unfinishedTurns: 0 },
+  ];
+  queries.push(before);
+  await assert.rejects(
+    clearCustomerData(db, shop, {}),
+    /retainedNoContactPhones/,
+  );
+  assert.deepEqual(deleted, []);
+
+  queries.push(before, after);
+  const retained = await clearCustomerData(db, shop, {
+    keepNoContactCustomers: true,
+  });
+  assert.equal(retained.customer, 1);
+  assert.equal(retained.retainedNoContactCustomers, 1);
+  assert.deepEqual(deleted[0], [
+    "consent",
+    { where: { shopId: "shop-one", customerId: { notIn: [protectedId] } } },
+  ]);
+  assert.deepEqual(deleted.at(-1), [
+    "customers",
+    { where: { shopId: "shop-one", id: { notIn: [protectedId] } } },
+  ]);
+
+  deleted.length = 0;
+  queries.push(before);
+  db.recoveryOutreachAttempt = delegate("outreachAttempts", 0);
+  await assert.rejects(
+    clearCustomerData(db, shop, { keepNoContactCustomers: true }),
+    /Outreach attempt inventory changed/,
+  );
+  assert.equal(
+    deleted.some(([name]) => name === "conversations"),
+    false,
+  );
 });

@@ -6,6 +6,40 @@ It deletes the selected `commerce.Shop` row plus related database rows; PostgreS
 foreign keys cascade other child records. Global plan/catalogue/admin configuration
 is preserved. A newly installed merchant would be provisioned afresh.
 
+## Reset customer data for one Shopify test shop
+
+Use the same Shopify script with `--customers-only` and one exact shop domain.
+
+```bash
+cd moda-interact-admin
+bash delete_shopify_merchants.sh --prelaunch-preview --shop example.myshopify.com --customers-only
+bash delete_shopify_merchants.sh --prelaunch-execute --shop example.myshopify.com --customers-only
+```
+
+Use `--preview` and `--execute` for a disposable development or test database.
+The prelaunch execution follows the existing interactive backup and restore
+rehearsal process and asks for `DELETE-TEST-CUSTOMERS`. An optional run with
+`--prelaunch-rehearse` performs cleanup only in the restored copy.
+
+The reset removes the shop’s database customer profiles, phone records,
+checkout recoveries, conversations, and linked delivery records. Since consent
+evidence has restrictive customer and phone foreign keys, the script also
+requires the existing `PURGE-CONSENT` confirmation. The shop installation,
+configuration, subscriptions, billing ledger, and previously consumed credits
+remain. Start with a fresh checkout after the reset.
+
+The preview lists delivery and funding blockers. Stop the relevant writers
+before execution. Pending outbound messages, unfinished turns, and active funding
+block the reset. If the shop has phone records carrying STOP, no-contact, or
+revoked consent, add `--keep-no-contact-customers` to the preview and execute
+commands. That keeps those profiles, their phone records, and consent evidence
+while clearing their recovery and conversation history. Recipient suppressions
+stored separately also survive. For disposable prelaunch data only, the existing
+`--purge-test-marketing-history` option still requires its separate confirmation
+and applies only to local test marketing failures.
+This only clears Moda’s database records. Shopify and WooCommerce records,
+Meta messages, Redis jobs, and R2 objects remain outside the reset.
+
 ## Inspect without deleting
 
 ```bash

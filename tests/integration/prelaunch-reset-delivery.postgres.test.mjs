@@ -138,7 +138,7 @@ async function fixture(platform, code) {
   return { shop, recovery, conversation, reservation, receipt };
 }
 
-function runRehearsal(shop, copyOnly, purge = false) {
+function runRehearsal(shop, copyOnly, purge = false, customersOnly = false) {
   const result = spawnSync(
     process.execPath,
     [
@@ -155,6 +155,7 @@ function runRehearsal(shop, copyOnly, purge = false) {
       "--confirm-immutable-audit-purge",
       "--confirm-immutable-consent-purge",
       ...(purge ? ["--purge-test-marketing-history"] : []),
+      ...(customersOnly ? ["--customers-only"] : []),
     ],
     {
       encoding: "utf8",
@@ -416,5 +417,73 @@ test("PostgreSQL: selected strict test purge removes marketing history and match
   assert.deepEqual(
     await snapshotProtectedResetRows(db, target.shop.id),
     protectedRows,
+  );
+});
+
+test("PostgreSQL: customer reset clears one Shopify shop while preserving its shop and ledger", async () => {
+  const target = await fixture("SHOPIFY", "131026");
+  const other = await fixture("WOOCOMMERCE", "131026");
+  const customer = await db.customer.create({
+    data: { shopId: target.shop.id },
+  });
+  const phone = await db.customerPhone.create({
+    data: { customerId: customer.id, phone: "15551234567" },
+  });
+  await db.checkoutRecovery.update({
+    where: { id: target.recovery.id },
+    data: { customerId: customer.id },
+  });
+  await db.conversation.update({
+    where: { id: target.conversation.id },
+    data: { inboundVersion: 1 },
+  });
+  const blocked = runRehearsal(target.shop, false, false, true);
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /unfinishedTurns/);
+  assert.ok(await db.customer.findUnique({ where: { id: customer.id } }));
+
+  await db.conversation.update({
+    where: { id: target.conversation.id },
+    data: { lastProcessedVersion: 1 },
+  });
+  const reset = runRehearsal(target.shop, false, false, true);
+  assert.equal(reset.status, 0, reset.stderr);
+  assert.ok(await db.shop.findUnique({ where: { id: target.shop.id } }));
+  assert.equal(
+    await db.customer.findUnique({ where: { id: customer.id } }),
+    null,
+  );
+  assert.equal(
+    await db.customerPhone.findUnique({ where: { id: phone.id } }),
+    null,
+  );
+  assert.equal(
+    await db.checkoutRecovery.findUnique({ where: { id: target.recovery.id } }),
+    null,
+  );
+  assert.equal(
+    await db.conversation.findUnique({ where: { id: target.conversation.id } }),
+    null,
+  );
+  assert.equal(
+    await db.conversationDeliveryStatusReceipt.findUnique({
+      where: { id: target.receipt.id },
+    }),
+    null,
+  );
+  assert.ok(
+    await db.usageReservation.findUnique({
+      where: { id: target.reservation.id },
+    }),
+  );
+  assert.equal(
+    await db.usageEvent.count({ where: { shopId: target.shop.id } }),
+    2,
+  );
+  assert.ok(
+    await db.checkoutRecovery.findUnique({ where: { id: other.recovery.id } }),
+  );
+  assert.ok(
+    await db.conversation.findUnique({ where: { id: other.conversation.id } }),
   );
 });

@@ -43,6 +43,8 @@ export async function writeRehearsalManifest(
   backup,
   shops,
   purgeTestMarketingHistory = false,
+  customersOnly = false,
+  keepNoContactCustomers = false,
 ) {
   if (
     !isAbsolute(backup) ||
@@ -51,7 +53,10 @@ export async function writeRehearsalManifest(
     shops.some((s) => !s.id || !s.domain) ||
     new Set(shops.map((s) => s.id)).size !== shops.length ||
     typeof purgeTestMarketingHistory !== "boolean" ||
-    (purgeTestMarketingHistory && shops.length !== 1)
+    typeof customersOnly !== "boolean" ||
+    typeof keepNoContactCustomers !== "boolean" ||
+    (keepNoContactCustomers && !customersOnly) ||
+    ((purgeTestMarketingHistory || customersOnly) && shops.length !== 1)
   ) {
     throw new Error("Invalid rehearsal manifest scope.");
   }
@@ -61,6 +66,8 @@ export async function writeRehearsalManifest(
     backupSha256: await backupHash(backup),
     shops,
     purgeTestMarketingHistory,
+    ...(customersOnly ? { customersOnly: true } : {}),
+    ...(keepNoContactCustomers ? { keepNoContactCustomers: true } : {}),
   };
   writeFileSync(
     `${backup}.rehearsal.json`,
@@ -73,6 +80,8 @@ export async function verifyRehearsalManifest(
   backup,
   shop,
   purgeTestMarketingHistory = false,
+  customersOnly = false,
+  keepNoContactCustomers = false,
 ) {
   let manifest;
   try {
@@ -89,7 +98,10 @@ export async function verifyRehearsalManifest(
     manifest.version !== 2 ||
     manifest.database !== PRODUCTION_DB ||
     manifest.purgeTestMarketingHistory !== purgeTestMarketingHistory ||
-    (purgeTestMarketingHistory && manifest.shops?.length !== 1) ||
+    (manifest.customersOnly ?? false) !== customersOnly ||
+    (manifest.keepNoContactCustomers ?? false) !== keepNoContactCustomers ||
+    ((purgeTestMarketingHistory || customersOnly) &&
+      manifest.shops?.length !== 1) ||
     !Array.isArray(manifest.shops) ||
     !manifest.shops.some((s) => s.id === shop.id && s.domain === shop.domain) ||
     manifest.backupSha256 !== (await backupHash(backup))

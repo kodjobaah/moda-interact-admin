@@ -1,3 +1,4 @@
+import { clearCustomerData } from "./merchant-customer-cleanup.mjs";
 import {
   deleteMerchantDatabaseRows,
   merchantInventory,
@@ -38,6 +39,8 @@ export async function deleteMerchantWithinTransaction(
       "Merchant identity changed during deletion; transaction aborted.",
     );
   }
+  if (options.customersOnly) return clearCustomerData(tx, current, options);
+
   // The actual destructive path repeats every safety check inside the
   // transaction. No cached preview or rehearsal can authorize a changed state.
   validateDeletionInventory(options, await merchantInventory(tx, current));

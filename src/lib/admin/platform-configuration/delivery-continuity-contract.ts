@@ -19,9 +19,10 @@ const integer = (
 
 export const DELIVERY_CONTINUITY_KEY = "recovery.deliveryContinuity";
 
-export const INBOUND_REPLY_RETRY_DEFAULTS = Object.freeze({
+export const DELIVERY_CONTINUITY_LEGACY_DEFAULTS = Object.freeze({
   inboundReplyMaxDelayedRetries: 2,
   inboundReplyRetryDelayMs: 30_000,
+  outreachCompositeMediaTimeoutMs: 5_000,
 });
 
 /** Must match Background's validated delivery-continuity-policy contract. */
@@ -31,11 +32,11 @@ export const DELIVERY_CONTINUITY_CONTRACT: ConfigurationContract = {
   kind: "policy",
   requiredRole: "SUPER_ADMIN",
   description:
-    "Retry and repair controls for eligible recovery outreach, AI responses, routing guidance and voice fallbacks. Changes apply to subsequent retry and repair decisions.",
+    "Media preparation, retry and repair controls for recovery outreach, AI responses, routing guidance and voice fallbacks.",
   canReset: true,
   defaultsOnRead: true,
   defaults: {
-    ...INBOUND_REPLY_RETRY_DEFAULTS,
+    ...DELIVERY_CONTINUITY_LEGACY_DEFAULTS,
     initialPreparationRetryDelayMs: 300_000,
     scheduledFollowUpRetryDelayMs: 300_000,
     aiResponseRetryDelayMs: 30_000,
@@ -43,6 +44,14 @@ export const DELIVERY_CONTINUITY_CONTRACT: ConfigurationContract = {
     scheduledFollowUpMinimumQueueDelayMs: 1_000,
   },
   fields: [
+    integer(
+      "outreachCompositeMediaTimeoutMs",
+      "Recovery image header timeout",
+      "Time allowed to prepare the combined logo and product image for initial outreach and follow-ups. If it expires, the worker can use the approved text template.",
+      1_000,
+      30_000,
+      "ms",
+    ),
     integer(
       "initialPreparationRetryDelayMs",
       "Initial outreach preparation retry",

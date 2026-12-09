@@ -6,7 +6,7 @@ import {
 } from "./routing-agent-contract";
 import {
   DELIVERY_CONTINUITY_KEY,
-  INBOUND_REPLY_RETRY_DEFAULTS,
+  DELIVERY_CONTINUITY_LEGACY_DEFAULTS,
 } from "./delivery-continuity-contract";
 import { ConfigurationError } from "./errors";
 
@@ -64,7 +64,7 @@ export async function readConfiguration(
   // Existing revisions inherit fields introduced after they were saved.
   const policyDefaults =
     key === DELIVERY_CONTINUITY_KEY
-      ? INBOUND_REPLY_RETRY_DEFAULTS
+      ? DELIVERY_CONTINUITY_LEGACY_DEFAULTS
       : key === "commerce.recoveryExecution"
         ? {
             initialOutreachMaxToolCalls:
