@@ -406,6 +406,23 @@ test("wrapper rejects unscoped or non-prelaunch purge before connecting to any d
       "--purge-test-marketing-history",
     ],
     ["--prelaunch-preview", "--shop"],
+    ["--prelaunch-execute", "--customers-only"],
+    ["--execute", "--shop", "one.myshopify.com", "--keep-no-contact-customers"],
+    [
+      "--preview",
+      "--shop",
+      "one.myshopify.com",
+      "--customers-only",
+      "--customers-only",
+    ],
+    [
+      "--preview",
+      "--shop",
+      "one.myshopify.com",
+      "--customers-only",
+      "--keep-no-contact-customers",
+      "--keep-no-contact-customers",
+    ],
   ]) {
     const result = spawnSync("bash", [shell, ...args], {
       encoding: "utf8",
@@ -450,7 +467,10 @@ esac
       `#!/bin/sh
 printf '%s\\n' "$*" >> "$TEST_RESET_LOG"
 case "$*" in
-  *--shop\\ one.myshopify.com*) printf '%s\\n' '{"action":"status","shop":{"id":"shop-one","domain":"one.myshopify.com","platform":"SHOPIFY"},"inventory":{"merchantKnowledgeUploadedAssets":0,"commerceAgentPrompts":0,"commerceAuditEvents":0,"commerceExternalConnectionAudits":0,"whatsAppConsentEvidence":0}}' ;;
+  *--shop\\ one.myshopify.com*--customers-only*--keep-no-contact-customers*--purge-test-marketing-history*)
+    printf '%s\\n' '{"action":"status","shop":{"id":"shop-one","domain":"one.myshopify.com","platform":"SHOPIFY"},"scope":"customer-data","inventory":{"retainedNoContactCustomers":1,"whatsAppConsentEvidence":0}}' ;;
+  *--shop\\ one.myshopify.com*)
+    printf '%s\\n' '{"action":"status","shop":{"id":"shop-one","domain":"one.myshopify.com","platform":"SHOPIFY"},"scope":"entire-merchant","inventory":{"merchantKnowledgeUploadedAssets":0,"commerceAgentPrompts":0,"commerceAuditEvents":0,"commerceExternalConnectionAudits":0,"whatsAppConsentEvidence":0}}' ;;
   *) exit 43 ;;
 esac
 `,
@@ -483,6 +503,33 @@ esac
       calls[0],
       /status --shop one\.myshopify\.com --purge-test-marketing-history/,
     );
+    const customerPreview = [
+      script,
+      "--prelaunch-preview",
+      "--shop",
+      "one.myshopify.com",
+      "--customers-only",
+      "--keep-no-contact-customers",
+      "--purge-test-marketing-history",
+    ];
+    const customerResult = spawnSync("bash", customerPreview, {
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(customerResult.status, 0, customerResult.stderr);
+    assert.match(customerResult.stdout, /"retainedNoContactCustomers":1/);
+    assert.match(customerResult.stdout, /Previewed: 1; deleted: 0/);
+    assert.doesNotMatch(customerResult.stdout, /two\.myshopify\.com/);
+    assert.equal(
+      readFileSync(log, "utf8").trim().split("\n")[1],
+      "run --silent admin:delete-merchant-data -- status --shop one.myshopify.com --customers-only --keep-no-contact-customers --purge-test-marketing-history",
+    );
+    const mismatched = spawnSync("bash", customerPreview.slice(0, -1), {
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(mismatched.status, 1);
+    assert.match(mismatched.stderr, /reset scope does not match/);
     const absent = spawnSync(
       "bash",
       [
@@ -495,7 +542,7 @@ esac
       { encoding: "utf8", env },
     );
     assert.equal(absent.status, 1);
-    assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 1);
+    assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 3);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

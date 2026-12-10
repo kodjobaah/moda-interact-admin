@@ -14,30 +14,54 @@ case "${1:---preview}" in
     --prelaunch-preview) mode=preview; prelaunch=true ;;
     --prelaunch-rehearse) mode=rehearse; prelaunch=true ;;
     --prelaunch-execute) mode=execute; prelaunch=true ;;
-    *) printf 'Usage: %s [--preview|--execute|--prelaunch-preview|--prelaunch-rehearse|--prelaunch-execute] [--shop DOMAIN] [--purge-test-marketing-history]\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s [--preview|--execute|--prelaunch-preview|--prelaunch-rehearse|--prelaunch-execute] [--shop DOMAIN] [--customers-only [--keep-no-contact-customers]] [--purge-test-marketing-history]\n' "$0" >&2; exit 2 ;;
 esac
 if (( $# > 0 )); then shift; fi
 target_shop=''
+customers_only=0
+keep_no_contact_customers=0
 purge_test_marketing_history=0
 while (( $# > 0 )); do
     case "$1" in
         --shop)
             [[ $# -ge 2 && -z "$target_shop" && "$2" =~ ^[a-z0-9][a-z0-9-]*\.myshopify\.com$ ]] || { printf 'Expected one exact Shopify domain after --shop.\n' >&2; exit 2; }
             target_shop="$2"; shift 2 ;;
+        --customers-only)
+            [[ "$customers_only" == 0 ]] || { printf 'Duplicate customer-only option.\n' >&2; exit 2; }
+            customers_only=1; shift ;;
+        --keep-no-contact-customers)
+            [[ "$keep_no_contact_customers" == 0 ]] || { printf 'Duplicate keep-no-contact option.\n' >&2; exit 2; }
+            keep_no_contact_customers=1; shift ;;
         --purge-test-marketing-history)
             [[ "$purge_test_marketing_history" == 0 ]] || { printf 'Duplicate purge option.\n' >&2; exit 2; }
             purge_test_marketing_history=1; shift ;;
         *) printf 'Unexpected argument: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
+if [[ "$customers_only" == 1 && -z "$target_shop" ]]; then
+    printf 'Customer-only reset requires one exact --shop domain.\n' >&2
+    exit 2
+fi
+if [[ "$keep_no_contact_customers" == 1 && "$customers_only" != 1 ]]; then
+    printf '%s requires --customers-only.\n' '--keep-no-contact-customers' >&2
+    exit 2
+fi
 if [[ "$purge_test_marketing_history" == 1 && ( "$prelaunch" != true || -z "$target_shop" ) ]]; then
     printf 'Test marketing history purge requires prelaunch mode and one exact --shop domain.\n' >&2
     exit 2
 fi
 # Keep empty argument arrays portable to the macOS Bash 3.2 shell.
+scope_args=()
+reset_scope=entire-merchant
+if [[ "$customers_only" == 1 ]]; then
+    scope_args+=(--customers-only)
+    reset_scope=customer-data
+fi
+if [[ "$keep_no_contact_customers" == 1 ]]; then scope_args+=(--keep-no-contact-customers); fi
+if [[ "$purge_test_marketing_history" == 1 ]]; then scope_args+=(--purge-test-marketing-history); fi
 preview_args=(--prelaunch-preview)
 if [[ -n "$target_shop" ]]; then preview_args+=(--shop "$target_shop"); fi
-if [[ "$purge_test_marketing_history" == 1 ]]; then preview_args+=(--purge-test-marketing-history); fi
+preview_args+=(${scope_args[@]+"${scope_args[@]}"})
 
 if [[ -z "${DATABASE_URL:-}" ]]; then
     printf 'DATABASE_URL must point to the intended disposable development/test database.\n' >&2
@@ -83,6 +107,9 @@ fi
 printf 'Mode: %s%s\nDatabase: %s (server: %s)\n' "$mode" \
     "$( [[ "$prelaunch" == true ]] && printf ' (PRELAUNCH)' || true )" "$database_name" "$database_host"
 printf 'Scope: Moda database rows for commerce.Shop.platform = SHOPIFY only.\n'
+if [[ "$customers_only" == 1 ]]; then
+    printf 'Customer data only. The Shopify installation, settings, and billing ledger are preserved.\n'
+fi
 printf 'WooCommerce shops and shared catalogue/settings will not be selected.\n'
 printf 'External Shopify stores, Redis jobs, R2 objects, and provider resources are NOT removed.\n'
 
@@ -100,6 +127,7 @@ if [[ -n "$target_shop" ]]; then
     # Filter exact values, not regular expressions or interpolated SQL.
     shops="$(printf '%s\n' "$all_shops" | awk -F '|' -v domain="$target_shop" '$1 == domain')"
     expected_remaining_shops="$(printf '%s\n' "$all_shops" | awk -F '|' -v domain="$target_shop" 'NF && $1 != domain')"
+    if [[ "$customers_only" == 1 ]]; then expected_remaining_shops="$all_shops"; fi
     [[ -n "$shops" && "$shops" != *$'\n'* ]] || { printf 'Expected exactly one Shopify merchant matching --shop.\n' >&2; exit 1; }
 fi
 if [[ -z "$shops" ]]; then
@@ -109,8 +137,7 @@ fi
 printf '\nShopify shops targeted:\n%s\n' "$shops"
 
 # Separate production authorisation from the existing dev/test delete path.
-flags=(--confirm-test-data --confirm-workers-stopped)
-if [[ "$purge_test_marketing_history" == 1 ]]; then flags+=(--purge-test-marketing-history); fi
+flags=(--confirm-test-data --confirm-workers-stopped ${scope_args[@]+"${scope_args[@]}"})
 backup_path=''
 restore_container=''
 backup_partial=''
@@ -147,6 +174,9 @@ if [[ "$mode" == execute || "$mode" == rehearse ]]; then
     if [[ "$mode" == rehearse ]]; then
         read -r -p 'Type REHEARSE-ONLY to authorize deletion in the disposable copy: ' answer </dev/tty
         [[ "$answer" == REHEARSE-ONLY ]] || { printf 'Cancelled.\n'; exit 0; }
+    elif [[ "$customers_only" == 1 ]]; then
+        read -r -p 'Type DELETE-TEST-CUSTOMERS to authorize the selected customer data reset: ' answer </dev/tty
+        [[ "$answer" == DELETE-TEST-CUSTOMERS ]] || { printf 'Cancelled.\n'; exit 0; }
     elif [[ -n "$target_shop" ]]; then
         read -r -p 'Type DELETE-SELECTED-SHOPIFY to authorize the selected merchant cleanup: ' answer </dev/tty
         [[ "$answer" == DELETE-SELECTED-SHOPIFY ]] || { printf 'Cancelled.\n'; exit 0; }
@@ -258,12 +288,16 @@ if [[ "$mode" == execute || "$mode" == rehearse ]]; then
         fi
         # Record a private manifest only after every live-scope rehearsal
         # passed the same safety checks and committed its deletion.
-        BACKUP_PATH="$backup_path" TARGET_SHOPS="$shops" PURGE_TEST_MARKETING_HISTORY="$purge_test_marketing_history" node --input-type=module -e '
+        BACKUP_PATH="$backup_path" TARGET_SHOPS="$shops" PURGE_TEST_MARKETING_HISTORY="$purge_test_marketing_history" \
+            CUSTOMERS_ONLY="$customers_only" KEEP_NO_CONTACT_CUSTOMERS="$keep_no_contact_customers" node --input-type=module -e '
           import { writeRehearsalManifest } from "./scripts/prelaunch-reset-verification.mjs";
           const shops = process.env.TARGET_SHOPS.split("\n").map(line => {
             const [domain, id] = line.split("|"); return { id, domain };
           });
-          await writeRehearsalManifest(process.env.BACKUP_PATH, shops, process.env.PURGE_TEST_MARKETING_HISTORY === "1");
+          await writeRehearsalManifest(
+            process.env.BACKUP_PATH, shops, process.env.PURGE_TEST_MARKETING_HISTORY === "1",
+            process.env.CUSTOMERS_ONLY === "1", process.env.KEEP_NO_CONTACT_CUSTOMERS === "1",
+          );
         '
         shops_now="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c '
             SELECT shop."domain", shop."id"
@@ -295,8 +329,7 @@ while IFS='|' read -r domain shop_id; do
 
     reset_check=0
     [[ "$prelaunch" == true ]] && reset_check=1
-    status_args=(status --shop "$domain")
-    if [[ "$purge_test_marketing_history" == 1 ]]; then status_args+=(--purge-test-marketing-history); fi
+    status_args=(status --shop "$domain" ${scope_args[@]+"${scope_args[@]}"})
     if ! preview="$(MODA_PRELAUNCH_RESET_CHECK="$reset_check" npm run --silent admin:delete-merchant-data -- "${status_args[@]}" 2>&1)"; then
         printf '%s\nPreview failed for %s; skipped.\n' "$preview" "$domain" >&2
         failed_count=$((failed_count + 1))
@@ -307,17 +340,18 @@ while IFS='|' read -r domain shop_id; do
 
     # Fail closed if the preview no longer identifies the exact Shopify row, or
     # if deletion-risk counts are missing or invalid.
-    if ! inventory_fields="$(PREVIEW_DOMAIN="$domain" PREVIEW_SHOP_ID="$shop_id" node -e '
+    if ! inventory_fields="$(PREVIEW_DOMAIN="$domain" PREVIEW_SHOP_ID="$shop_id" PREVIEW_SCOPE="$reset_scope" node -e '
       const fs = require("node:fs");
       const report = JSON.parse(fs.readFileSync(0, "utf8"));
       if (report.action !== "status" || report.shop?.platform !== "SHOPIFY" ||
           report.shop.domain !== process.env.PREVIEW_DOMAIN ||
-          report.shop.id !== process.env.PREVIEW_SHOP_ID) {
-        throw new Error("Shop identity/platform changed or does not match Shopify preview");
+          report.shop.id !== process.env.PREVIEW_SHOP_ID || report.scope !== process.env.PREVIEW_SCOPE) {
+        throw new Error("Shop identity, platform or reset scope does not match Shopify preview");
       }
       const keys = ["merchantKnowledgeUploadedAssets", "commerceAgentPrompts",
         "commerceAuditEvents", "commerceExternalConnectionAudits", "whatsAppConsentEvidence"];
       const counts = keys.map(key => {
+        if (report.scope === "customer-data" && key !== "whatsAppConsentEvidence") return 0;
         const count = report.inventory?.[key];
         if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Invalid inventory count: ${key}`);
         return count;
@@ -353,7 +387,7 @@ while IFS='|' read -r domain shop_id; do
     [[ "$answer" == PURGE-CONSENT ]] || { printf 'Skipped %s.\n' "$domain"; skipped_count=$((skipped_count + 1)); continue; }
     shop_flags+=(--confirm-immutable-consent-purge)
 
-    read -r -p "Type exact Shopify shop domain ($domain) to delete it: " answer </dev/tty
+    read -r -p "Type exact Shopify shop domain ($domain) to confirm the reset: " answer </dev/tty
     [[ "$answer" == "$domain" ]] || { printf 'Skipped %s.\n' "$domain"; skipped_count=$((skipped_count + 1)); continue; }
 
     if [[ "$prelaunch" == true ]]; then
@@ -390,6 +424,10 @@ if [[ "$mode" == execute ]]; then
         printf 'Backup: %s (sha256 and rehearsal manifest adjacent)\n' "$backup_path"
         printf 'External Shopify/Meta subscriptions, Redis and R2 remain operator-owned follow-up checks.\n'
         [[ "$remaining" == "$expected_remaining_shops" ]] || exit 1
+    elif [[ "$customers_only" == 1 ]]; then
+        remaining="$(psql "$DATABASE_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -c \
+            'SELECT "domain", "id" FROM commerce."Shop" WHERE "platform" = '\''SHOPIFY'\'' ORDER BY "domain", "id";')"
+        [[ "$remaining" == "$expected_remaining_shops" ]] || { printf 'Shopify merchant identities changed during customer reset.\n' >&2; exit 1; }
     fi
 fi
 (( failed_count == 0 && skipped_count == 0 ))

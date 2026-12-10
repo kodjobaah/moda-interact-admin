@@ -56,7 +56,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    59,
+    75,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -244,6 +244,9 @@ test("existing delivery continuity revisions inherit retry and media defaults", 
     inboundReplyMaxDelayedRetries,
     inboundReplyRetryDelayMs,
     outreachCompositeMediaTimeoutMs,
+    outreachCompositeMediaMaxBudgetMs,
+    commerceMcpRequestTimeoutMs,
+    metaSampleOperationTimeoutMs,
     ...previousPolicy
   } = registry.get(key)!.defaults!;
   const stored = { ...previousPolicy, aiResponseRetryDelayMs: 45_000 };
@@ -265,8 +268,12 @@ test("existing delivery continuity revisions inherit retry and media defaults", 
     inboundReplyMaxDelayedRetries,
     inboundReplyRetryDelayMs,
     outreachCompositeMediaTimeoutMs,
+    outreachCompositeMediaMaxBudgetMs,
+    commerceMcpRequestTimeoutMs,
+    metaSampleOperationTimeoutMs,
   });
   assert.equal(outreachCompositeMediaTimeoutMs, 5_000);
+  assert.equal(outreachCompositeMediaMaxBudgetMs, 30_000);
   assert.equal(validateConfiguration(registry.get(key)!, stored).ok, false);
 });
 

@@ -74,7 +74,7 @@
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",
-    "@modainteract/moda-interact-shared": "6.2.9",
+    "@modainteract/moda-interact-shared": "6.3.9",
     "@noble/hashes": "2.0.1",
     "@prisma/client": "^6.19.3",
     "bullmq": "^6.3.4",
