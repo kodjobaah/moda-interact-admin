@@ -19,6 +19,12 @@ import {
 import { ConfigurationError } from "./errors";
 import { readConfiguration, readConfigurationHistory } from "./repository";
 import { mutateConfigurationWithDependencies } from "./mutate";
+import {
+  SHOP_REMOVAL_KEY,
+  readShopRemovalPolicy,
+  readShopRemovalStatus,
+  writeShopRemovalPolicy,
+} from "./shop-removal";
 
 export { getConfigurationEnvironment };
 
@@ -136,5 +142,39 @@ export async function publishRoutingPrompt(input: unknown) {
     actorId: await authorId(principal),
     environment: getConfigurationEnvironment(),
     db: prisma,
+  });
+}
+
+export async function shopRemovalConfigurationPageData(
+  auditCursor?: string,
+  statusCursor?: string,
+) {
+  const principal = await requirePlatformAdminRead();
+  requireConfigurationSuperAdmin(principal);
+  const environment = getConfigurationEnvironment();
+  const [snapshot, history, status] = await Promise.all([
+    prisma.$transaction(readShopRemovalPolicy, {
+      isolationLevel: "RepeatableRead",
+    }),
+    readConfigurationHistory(
+      prisma,
+      environment,
+      SHOP_REMOVAL_KEY,
+      auditCursor,
+    ),
+    readShopRemovalStatus(prisma, statusCursor),
+  ]);
+  return { environment, snapshot, history, status };
+}
+
+export async function updateShopRemovalConfiguration(
+  input: Record<string, unknown>,
+) {
+  const principal = await requirePlatformAdminMutation();
+  requireConfigurationSuperAdmin(principal);
+  return writeShopRemovalPolicy(prisma, input, {
+    role: principal.role,
+    id: await authorId(principal),
+    environment: getConfigurationEnvironment(),
   });
 }

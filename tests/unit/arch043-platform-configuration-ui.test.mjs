@@ -29,7 +29,8 @@ test("registry drives navigation and dispatches policy and secret editors", () =
     page,
     /contracts\.find\(\(contract\) => contract\.key === key\)/,
   );
-  assert.match(page, /<ConfigurationNavigation contracts=\{contracts\}/);
+  assert.match(page, /<ConfigurationNavigation contracts=\{navigation\}/);
+  assert.match(page, /SHOP_REMOVAL_KEY, title: tAdmin\("shopRemoval\.title"\)/);
   assert.match(page, /<ConfigurationEditor\s+key=/);
   assert.match(page, /<SecretConfigurationEditor\s+key=/);
   assert.match(page, /const isSecret = selected\.kind === "secret"/);

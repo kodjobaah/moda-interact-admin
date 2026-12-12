@@ -7,6 +7,7 @@ import {
   updatePlatformConfiguration,
   resetPlatformConfiguration,
   publishRoutingPrompt,
+  updateShopRemovalConfiguration,
 } from "@/lib/admin/platform-configuration/service";
 
 export type ConfigurationActionResult =
@@ -90,6 +91,37 @@ export async function publishRoutingPromptAction(
     return {
       ok: false,
       message: "Routing prompt publication is temporarily unavailable.",
+    };
+  }
+}
+
+export async function saveShopRemovalConfigurationAction(
+  _previous: ConfigurationActionResult | null,
+  formData: FormData,
+): Promise<ConfigurationActionResult> {
+  try {
+    const { version } = await updateShopRemovalConfiguration({
+      removalDelaySeconds: formData.get("removalDelaySeconds"),
+      schedulerIntervalMinutes: formData.get("schedulerIntervalMinutes"),
+      expectedVersion: formData.get("expectedVersion"),
+    });
+    revalidatePath("/system-controls/platform-configuration");
+    return { ok: true, version };
+  } catch (cause) {
+    if (cause instanceof PlatformAdminUnauthorizedError) {
+      return {
+        ok: false,
+        code: "FORBIDDEN",
+        message: "Platform administrator access is required.",
+      };
+    }
+    if (cause instanceof ConfigurationError) {
+      return { ok: false, code: cause.code, message: cause.message };
+    }
+    return {
+      ok: false,
+      code: "DB_UNAVAILABLE",
+      message: "Configuration is temporarily unavailable.",
     };
   }
 }

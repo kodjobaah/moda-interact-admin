@@ -5,7 +5,7 @@ export function ConfigurationNavigation({
   contracts,
   selectedKey,
 }: {
-  contracts: readonly PublicContract[];
+  contracts: readonly Pick<PublicContract, "key" | "title">[];
   selectedKey: string;
 }) {
   return (

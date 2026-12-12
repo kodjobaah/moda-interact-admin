@@ -1,3 +1,10 @@
+import type { ReactNode } from "react";
+import { ShopRemovalPolicyForm } from "@/components/admin/platform-configuration/shop-removal-policy-form";
+import { ShopRemovalStatus } from "@/components/admin/platform-configuration/shop-removal-status";
+import {
+  SHOP_REMOVAL_FIELDS,
+  SHOP_REMOVAL_KEY,
+} from "@/lib/admin/platform-configuration/shop-removal";
 import { WhatsAppSenderPool } from "@/components/admin/platform-configuration/whatsapp-sender-pool";
 import { readWhatsAppSenderPool } from "@/lib/admin/platform-configuration/whatsapp-sender-pool";
 import { mutateWhatsAppSenderPoolAction } from "@/app/actions/whatsapp-sender-pool";
@@ -15,7 +22,10 @@ import {
 } from "@/lib/admin/platform-configuration/contracts";
 import { secretConfigurationPageData } from "@/lib/admin/platform-configuration/secret-service";
 import { SecretConfigurationEditor } from "@/components/admin/platform-configuration/secret-configuration-editor";
-import { configurationPageData } from "@/lib/admin/platform-configuration/service";
+import {
+  configurationPageData,
+  shopRemovalConfigurationPageData,
+} from "@/lib/admin/platform-configuration/service";
 import { requirePlatformAdminPage } from "@/lib/auth/platform-admin";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +33,11 @@ export const dynamic = "force-dynamic";
 export default async function PlatformConfigurationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ key?: string; cursor?: string }>;
+  searchParams: Promise<{
+    key?: string;
+    cursor?: string;
+    statusCursor?: string;
+  }>;
 }) {
   const principal = await requirePlatformAdminPage();
   const params = await searchParams;
@@ -39,6 +53,27 @@ export default async function PlatformConfigurationPage({
   const contracts = publicContracts(PLATFORM_CONFIGURATION_REGISTRY, true);
   const key = params.key ?? contracts[0]?.key;
   if (!key) notFound();
+  const navigation = [
+    ...contracts,
+    { key: SHOP_REMOVAL_KEY, title: tAdmin("shopRemoval.title") },
+  ];
+  if (key === SHOP_REMOVAL_KEY) {
+    const data = await shopRemovalConfigurationPageData(
+      params.cursor,
+      params.statusCursor,
+    );
+    return (
+      <ConfigurationLayout environment={data.environment}>
+        <ConfigurationNavigation contracts={navigation} selectedKey={key} />
+        <ShopRemovalPolicyForm
+          fields={SHOP_REMOVAL_FIELDS}
+          {...data.snapshot}
+        />
+        <ShopRemovalStatus {...data.status} />
+        <ConfigurationHistoryPanel history={data.history} keyName={key} />
+      </ConfigurationLayout>
+    );
+  }
   const selected = contracts.find((contract) => contract.key === key);
   if (!selected) notFound();
   const isSecret = selected.kind === "secret";
@@ -55,6 +90,68 @@ export default async function PlatformConfigurationPage({
     }
   }
   return (
+    <ConfigurationLayout environment={data.environment}>
+      <ConfigurationNavigation contracts={navigation} selectedKey={key} />
+      {isSecret ? (
+        <SecretConfigurationEditor
+          key={`${key}:${"status" in data ? data.status.version : 0}`}
+          contract={selected}
+          status={
+            "status" in data
+              ? data.status
+              : {
+                  key,
+                  version: 0,
+                  configured: false,
+                  updatedAt: null,
+                  updatedBy: null,
+                }
+          }
+        />
+      ) : "snapshot" in data && key === "recovery.routingAgent" ? (
+        <RoutingAgentEditor
+          key={`${key}:${data.snapshot.version}`}
+          snapshot={data.snapshot}
+          routingPrompts={data.routingPrompts}
+          routingModels={data.routingModels}
+        />
+      ) : "snapshot" in data ? (
+        <ConfigurationEditor
+          key={`${key}:${data.snapshot.version}`}
+          contract={selected}
+          snapshot={data.snapshot}
+        />
+      ) : null}
+      {senderPool && (
+        <WhatsAppSenderPool
+          providerAccountId={senderPool.providerAccountId}
+          rows={senderPool.rows}
+          mutateAction={mutateWhatsAppSenderPoolAction}
+        />
+      )}
+      {senderPoolUnavailable && (
+        <p role="alert">{tAdmin("senderPool.error.DB_UNAVAILABLE")}</p>
+      )}
+      {key === "commerce.previewStorage" && (
+        <PreviewStorageControls environment={data.environment} />
+      )}
+      <ConfigurationHistoryPanel
+        history={data.history}
+        keyName={key}
+        secret={isSecret}
+      />
+    </ConfigurationLayout>
+  );
+}
+
+function ConfigurationLayout({
+  environment,
+  children,
+}: {
+  environment: string;
+  children: ReactNode;
+}) {
+  return (
     <AdminShell active="platform-configuration">
       <div className="flex-1 overflow-auto p-4 sm:p-8">
         <div className="mx-auto max-w-5xl space-y-6">
@@ -64,59 +161,11 @@ export default async function PlatformConfigurationPage({
             </h1>
             <p className="mt-2 text-sm text-gray-600">
               Validated, revision-controlled platform policies. Deployment:{" "}
-              <strong>{data.environment}</strong>. Only this deployment can be
+              <strong>{environment}</strong>. Only this deployment can be
               edited.
             </p>
           </header>
-          <ConfigurationNavigation contracts={contracts} selectedKey={key} />
-          {isSecret ? (
-            <SecretConfigurationEditor
-              key={`${key}:${"status" in data ? data.status.version : 0}`}
-              contract={selected}
-              status={
-                "status" in data
-                  ? data.status
-                  : {
-                      key,
-                      version: 0,
-                      configured: false,
-                      updatedAt: null,
-                      updatedBy: null,
-                    }
-              }
-            />
-          ) : "snapshot" in data && key === "recovery.routingAgent" ? (
-            <RoutingAgentEditor
-              key={`${key}:${data.snapshot.version}`}
-              snapshot={data.snapshot}
-              routingPrompts={data.routingPrompts}
-              routingModels={data.routingModels}
-            />
-          ) : "snapshot" in data ? (
-            <ConfigurationEditor
-              key={`${key}:${data.snapshot.version}`}
-              contract={selected}
-              snapshot={data.snapshot}
-            />
-          ) : null}
-          {senderPool && (
-            <WhatsAppSenderPool
-              providerAccountId={senderPool.providerAccountId}
-              rows={senderPool.rows}
-              mutateAction={mutateWhatsAppSenderPoolAction}
-            />
-          )}
-          {senderPoolUnavailable && (
-            <p role="alert">{tAdmin("senderPool.error.DB_UNAVAILABLE")}</p>
-          )}
-          {key === "commerce.previewStorage" && (
-            <PreviewStorageControls environment={data.environment} />
-          )}
-          <ConfigurationHistoryPanel
-            history={data.history}
-            keyName={key}
-            secret={isSecret}
-          />
+          {children}
         </div>
       </div>
     </AdminShell>
