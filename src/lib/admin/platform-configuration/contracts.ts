@@ -34,6 +34,7 @@ export type FieldContract =
       description: string;
       maxLength: number;
       purpose?: "r2";
+      optional?: boolean;
     }
   | {
       name: string;
@@ -110,7 +111,7 @@ const httpsUrl = (
   name: string,
   label: string,
   description: string,
-): FieldContract => ({
+): Extract<FieldContract, { kind: "nullable-https-url" }> => ({
   name,
   label,
   kind: "nullable-https-url",
@@ -447,6 +448,16 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       description:
         "Select the WooCommerce billing environment for all WooCommerce stores on this deployment. Until you save a selection, the API uses WOO_BILLING_ENVIRONMENT from Render.",
       canReset: false,
+      refine: ({ environment, sandboxBaseUrl }) => {
+        if (typeof sandboxBaseUrl !== "string") return null;
+        if (environment !== "sandbox") {
+          return "Clear the sandbox endpoint before selecting production.";
+        }
+        const { pathname } = new URL(sandboxBaseUrl);
+        return /^\/wp-json\/wccom\/billing\/1\.0\/?$/.test(pathname)
+          ? null
+          : "The sandbox endpoint must use the /wp-json/wccom/billing/1.0/ path.";
+      },
       fields: [
         {
           name: "environment",
@@ -455,6 +466,14 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
             "Choose sandbox for testing or production for live billing.",
           kind: "enum",
           options: ["sandbox", "production"],
+        },
+        {
+          ...httpsUrl(
+            "sandboxBaseUrl",
+            "Sandbox billing API endpoint",
+            "Optional HTTPS base URL for sandbox billing. Leave blank to use the WooCommerce sandbox. Billing requests and webhook verification use the credentials saved above.",
+          ),
+          optional: true,
         },
       ],
     },
@@ -830,7 +849,8 @@ export function validateConfiguration(
         else values[field.name] = value;
         break;
       case "nullable-https-url":
-        if (
+        if (value === undefined && field.optional) values[field.name] = null;
+        else if (
           field.purpose === "r2" &&
           (typeof value !== "string" || !isSafeHttpsUrl(value, "r2"))
         )

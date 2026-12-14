@@ -57,7 +57,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    76,
+    77,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -74,6 +74,38 @@ test("production allowlist has canonical policy groups including preview storage
       });
   }
   assert.equal(registry.has("fixture.sample"), false);
+});
+
+test("WooCommerce billing accepts a WireMock endpoint for sandbox only", () => {
+  const contract = registry.get("woocommerce.billingEnvironment")!;
+  const sandboxBaseUrl =
+    "https://wiremock.example.com/wp-json/wccom/billing/1.0/";
+  assert.deepEqual(
+    validateConfiguration(contract, { environment: "sandbox" }),
+    {
+      ok: true,
+      values: { environment: "sandbox", sandboxBaseUrl: null },
+    },
+  );
+  assert.equal(
+    validateConfiguration(contract, { environment: "sandbox", sandboxBaseUrl })
+      .ok,
+    true,
+  );
+  assert.equal(
+    validateConfiguration(contract, {
+      environment: "production",
+      sandboxBaseUrl,
+    }).ok,
+    false,
+  );
+  assert.equal(
+    validateConfiguration(contract, {
+      environment: "sandbox",
+      sandboxBaseUrl: "https://wiremock.example.com/checkout",
+    }).ok,
+    false,
+  );
 });
 
 test("single-source descriptor controls strict types, bounds and unknown fields", () => {
@@ -109,7 +141,8 @@ test("single-source descriptor controls strict types, bounds and unknown fields"
         });
         assert.equal(result.ok, false, `${contract.key}.${field.name}`);
       };
-      rejected(undefined);
+      if (field.kind !== "nullable-https-url" || !field.optional)
+        rejected(undefined);
       if (field.kind === "integer") {
         rejected(field.min - 1);
         rejected(field.max + 1);

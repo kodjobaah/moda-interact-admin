@@ -243,7 +243,9 @@ export function ConfigurationEditor({
             role={result.ok ? "status" : "alert"}
             className={`rounded-md border p-3 text-sm ${result.ok ? "border-green-300 bg-green-50" : "border-red-300 bg-red-50"}`}
           >
-            {result.ok ? `Saved revision ${result.version}.` : result.message}
+            {result.ok
+              ? `Saved revision ${result.version}.`
+              : (result.fieldErrors?._form ?? result.message)}
             {!result.ok && result.code === "CONFLICT" && (
               <button
                 type="button"
