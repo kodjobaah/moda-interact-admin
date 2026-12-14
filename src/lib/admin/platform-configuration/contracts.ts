@@ -440,6 +440,25 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       },
     },
     {
+      key: "woocommerce.billingEnvironment",
+      title: "WooCommerce billing environment",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description:
+        "Save the intended WooCommerce billing environment. The API currently uses WOO_BILLING_ENVIRONMENT on Render for live routing.",
+      canReset: false,
+      fields: [
+        {
+          name: "environment",
+          label: "Billing environment",
+          description:
+            "Choose sandbox for testing or production for live billing.",
+          kind: "enum",
+          options: ["sandbox", "production"],
+        },
+      ],
+    },
+    {
       key: "speech.transcription",
       title: "Speech transcription",
       kind: "policy",

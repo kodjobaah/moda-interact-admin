@@ -43,7 +43,18 @@ export async function makeMedia(
   cache,
   read = readImage,
 ) {
-  const { id: shopId, domain, name, initials, logo } = shop;
+  const {
+    id: shopId,
+    domain,
+    name,
+    initials,
+    logo,
+    platform = "SHOPIFY",
+  } = shop;
+  const brandDomain =
+    platform === "WOOCOMMERCE" && URL.canParse(domain)
+      ? new URL(domain).hostname
+      : domain;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="600"><rect width="1125" height="600" rx="64" fill="${initials === "NS" ? "#173341" : "#315648"}"/><text x="562" y="425" text-anchor="middle" font-family="Georgia,serif" font-size="360" fill="white">${initials}</text></svg>`;
   const logoBytes = await sharp(logo || Buffer.from(svg))
     .resize(1125, 600, { fit: "contain", background: "#fff" })
@@ -91,7 +102,7 @@ export async function makeMedia(
       const file = cache.get(key);
       productBytes = file.bytes;
       product = {
-        platform: "SHOPIFY",
+        platform,
         shopId,
         productId: "demo-" + sha(shopId + src.productId).slice(0, 16),
         variantId:
@@ -102,7 +113,7 @@ export async function makeMedia(
       };
       const objectKey = keyFor(shopId, product);
       assets.set(objectKey, file);
-      const { platform, ...pair } = product;
+      const { platform: _platform, ...pair } = product;
       output = {
         schemaVersion: 1,
         ...pair,
@@ -139,7 +150,7 @@ export async function makeMedia(
           origin: {
             kind: "SHOP_BRAND",
             shopId,
-            shopDomain: domain,
+            shopDomain: brandDomain,
             role: "LOGO",
             sourceGeneration: 1,
             sourceFingerprint: "sha256:" + logoHash,

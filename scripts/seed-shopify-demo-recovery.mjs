@@ -1,4 +1,4 @@
-// Only the two Shopify product demo stores. No live provider or billing identities.
+// Seed display-only recovery history into the allowlisted demo stores.
 import { PrismaClient } from "@prisma/client";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -19,6 +19,12 @@ const destinations = [
     logo: process.env.DEMO_NON_PLUS_LOGO,
   },
 ];
+const wooDestination = {
+  domain: "https://woo-test.modainteract.com",
+  platform: "WOOCOMMERCE",
+  name: "Moda Fashion",
+  initials: "MF",
+};
 export function clean(text, name) {
   return String(text ?? "")
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/gu, "")
@@ -92,7 +98,14 @@ export async function plan(r, shop, imageFor) {
         role: part.role,
         payload,
         payloadDigest: digest(payload),
-        sourceIdentity: { fixture: "shopify-product-demo", shopId, messageId },
+        sourceIdentity: {
+          fixture:
+            shop.platform === "WOOCOMMERCE"
+              ? "woocommerce-product-demo"
+              : "shopify-product-demo",
+          shopId,
+          messageId,
+        },
         state: "READ",
         providerAccountId: "demo_only",
         providerPhoneNumberId: "demo_only",
@@ -194,19 +207,43 @@ export async function plan(r, shop, imageFor) {
   };
 }
 
-async function load(tx) {
+async function load(tx, woocommerce) {
   const shops = [];
-  for (const spec of destinations) {
+  for (const spec of woocommerce ? [wooDestination] : destinations) {
     const s = await tx.shop.findFirstOrThrow({
-      where: { domain: spec.domain, platform: "SHOPIFY", status: "ACTIVE" },
-      select: { id: true, _count: { select: { recoveries: true } } },
+      where: woocommerce
+        ? {
+            platform: "WOOCOMMERCE",
+            status: "ACTIVE",
+            wooCommerceInstallation: {
+              canonicalSiteUrl: spec.domain,
+              status: "ACTIVE",
+            },
+          }
+        : { domain: spec.domain, platform: "SHOPIFY", status: "ACTIVE" },
+      select: {
+        id: true,
+        domain: true,
+        _count: { select: { recoveries: true } },
+      },
     });
-    check(
-      s._count.recoveries === 0,
-      "Destination already contains recoveries. No overwrite allowed: " +
-        spec.domain,
-    );
-    shops.push({ ...spec, id: s.id });
+    if (woocommerce) {
+      const fixture = await tx.checkoutRecovery.findUnique({
+        where: { id: "demo-rich-" + s.id },
+        select: { id: true },
+      });
+      check(
+        !fixture,
+        "The Moda Fashion fixture already exists: " + fixture?.id,
+      );
+    } else {
+      check(
+        s._count.recoveries === 0,
+        "Destination already contains recoveries. No overwrite allowed: " +
+          spec.domain,
+      );
+    }
+    shops.push({ ...spec, domain: s.domain, id: s.id });
   }
   const r = await tx.checkoutRecovery.findFirstOrThrow({
     where: { id, shop: { domain: source, platform: "SHOPIFY" } },
@@ -268,12 +305,14 @@ export async function insert(tx, plans) {
 }
 async function main(db) {
   const {
-    values: { apply },
-  } = parseArgs({ options: { apply: { type: "string" } } });
+    values: { apply, woocommerce },
+  } = parseArgs({
+    options: { apply: { type: "string" }, woocommerce: { type: "boolean" } },
+  });
   const snapshot = await db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      return load(tx);
+      return load(tx, woocommerce);
     },
     { isolationLevel: "RepeatableRead", timeout: 45000 },
   );
@@ -293,10 +332,18 @@ async function main(db) {
   }
   const fingerprint = digest(JSON.parse(JSON.stringify(plans))).slice(0, 20);
   console.log(
-    "Per store: 69 messages, 35 delivery parts, 33 images. Unique media objects across both stores:",
+    "Per store: 69 messages, 35 delivery parts, 33 images. Unique media objects:",
     assets.size,
   );
   if (apply === undefined) {
+    if (woocommerce) {
+      console.log("Preview only. No data or media written.");
+      console.log(
+        "node scripts/seed-shopify-demo-recovery.mjs --woocommerce --apply " +
+          fingerprint,
+      );
+      return;
+    }
     console.log(
       "Local review only. Check all text for private information before applying. Do not share this transcript.",
     );
@@ -319,7 +366,7 @@ async function main(db) {
   await publish(assets, shops);
   await db.$transaction(
     async (tx) => {
-      const fresh = await load(tx);
+      const fresh = await load(tx, woocommerce);
       check(
         JSON.stringify(fresh) === JSON.stringify(snapshot),
         "Stores or source changed. Review again.",
@@ -328,7 +375,9 @@ async function main(db) {
     },
     { isolationLevel: "Serializable", timeout: 60000 },
   );
-  console.log("Saved both demo recoveries for Avery Morgan.");
+  for (const p of plans) {
+    console.log("Saved Avery Morgan demo recovery:", p.recovery.id);
+  }
 }
 if (
   process.argv[1] &&
@@ -340,7 +389,7 @@ if (
   } catch (e) {
     console.error(
       "Demo import stopped:",
-      e.code || e.name,
+      e.code || e.errorCode || e.name,
       e.constructor === Error ? e.message.slice(0, 180) : "",
     );
     process.exitCode = 1;

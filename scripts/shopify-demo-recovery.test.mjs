@@ -16,7 +16,7 @@ test("clean contact information and links", () => {
     "Hello Demo\n [removed]",
   );
 });
-test("two isolated demo histories, verified product and composite media", async () => {
+test("isolated Shopify and WooCommerce demo histories with verified media", async () => {
   const profile = {
     schemaVersion: 1,
     fontId: "DEJAVU_SANS_2_37",
@@ -147,11 +147,18 @@ test("two isolated demo histories, verified product and composite media", async 
   const plans = [],
     assets = new Map(),
     cache = new Map();
-  for (const [id, name, initials] of [
-    ["one", "Northline Supply", "NS"],
-    ["two", "Sunday & Stem", "SS"],
+  for (const [id, name, initials, platform, domain] of [
+    ["one", "Northline Supply", "NS", "SHOPIFY", "one.myshopify.com"],
+    ["two", "Sunday & Stem", "SS", "SHOPIFY", "two.myshopify.com"],
+    [
+      "woo",
+      "Moda Fashion",
+      "MF",
+      "WOOCOMMERCE",
+      "https://woo-test.modainteract.com",
+    ],
   ]) {
-    const shop = { id, domain: id + ".myshopify.com", name, initials };
+    const shop = { id, domain, name, initials, platform };
     const render = await makeMedia(
       shop,
       shopId,
@@ -164,17 +171,27 @@ test("two isolated demo histories, verified product and composite media", async 
     );
     const p = await plan(r, shop, render);
     assert.equal(p.parts.length, 35);
-    assert.equal(p.parts[3].payload.image.provenance.displayName, name);
+    const composite = p.parts[3].payload.image;
+    assert.equal(composite.provenance.displayName, name);
+    assert.equal(composite.provenance.product.platform, platform);
+    assert.equal(composite.provenance.shopId, id);
+    assert.equal(
+      composite.provenance.logo.origin.shopDomain,
+      platform === "WOOCOMMERCE" ? "woo-test.modainteract.com" : domain,
+    );
+    assert.equal(p.recovery.shopId, id);
+    assert.equal(p.attempt.recipient, "0");
+    assert(p.parts.every((part) => part.state === "READ"));
     assert(!JSON.stringify(p).includes("private.test"));
     assert.equal(p.customer.email, "avery.morgan@example.invalid");
     assert.equal(p.recovery.status, "EXPIRED");
     plans.push(p);
   }
-  assert.equal(assets.size, 4);
+  assert.equal(assets.size, 6);
   assert.equal(cache.size, 1);
   assert.equal(
     new Set(plans.flatMap((p) => p.parts.map((d) => d.providerMessageId))).size,
-    70,
+    105,
   );
   const calls = [];
   const tx = Object.fromEntries(
@@ -194,7 +211,24 @@ test("two isolated demo histories, verified product and composite media", async 
     ]),
   );
   await insert(tx, plans);
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 12);
+  if (process.env.CHECK_WOO_PROJECTOR) {
+    const { projectConversationDeliveryParts } =
+      await import("../../moda-interact-api/src/merchant/recoveries/detail/conversation-delivery-preview.ts");
+    const woo = plans.find((p) => p.customer.shopId === "woo");
+    assert.equal(
+      projectConversationDeliveryParts(woo.parts, "woo").filter(
+        (part) => part.imageUrl,
+      ).length,
+      33,
+    );
+    assert.equal(
+      projectConversationDeliveryParts(woo.parts, "one").filter(
+        (part) => part.imageUrl,
+      ).length,
+      0,
+    );
+  }
   if (process.env.CHECK_SHOPIFY_PROJECTOR) {
     const { projectConversationDeliveryParts } =
       await import("../../moda-interact/app/services/recoveries/conversation-delivery-preview.server.ts");

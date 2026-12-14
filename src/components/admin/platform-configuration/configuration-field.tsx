@@ -70,7 +70,7 @@ export function ConfigurationField({
           onChange={(event) => onChange(event.target.value)}
           className={common}
         >
-          <option value="">Choose a provider</option>
+          <option value="">Choose a value</option>
           {field.options.map((option) => (
             <option key={option} value={option}>
               {option}
