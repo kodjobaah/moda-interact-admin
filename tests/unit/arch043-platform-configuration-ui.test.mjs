@@ -39,10 +39,7 @@ test("registry drives navigation and dispatches policy and secret editors", () =
     page,
     /development authentication bypass|Verified SUPER_ADMIN sign-in required/,
   );
-  assert.match(
-    page,
-    /isSecret\s*\?\s*await secretConfigurationPageData\(key, params\.cursor\)/,
-  );
+  assert.match(page, /isSecret\s*\?\s*secretConfigurationPageData\(/);
   assert.match(editor, /contract\.fields\.map/);
   assert.match(navigation, /contracts\.map/);
   assert.match(fields, /field\.kind === "integer"/);
@@ -50,6 +47,25 @@ test("registry drives navigation and dispatches policy and secret editors", () =
   assert.match(fields, /field\.kind === "enum"/);
   assert.match(fields, /field\.kind === "secret"/);
   assert.match(fields, /secretVisible \? "text" : "password"/);
+});
+test("Woo billing environment appears under billing credentials and keeps its audit links", () => {
+  assert.match(
+    page,
+    /contracts\.filter\(\s*\(contract\) => contract\.key !== WOO_BILLING_ENVIRONMENT_KEY/,
+  );
+  assert.match(
+    page,
+    /isBillingEnvironmentHistory\s*\? WOO_BILLING_CREDENTIALS_KEY/,
+  );
+  assert.match(
+    page,
+    /billingEnvironmentContract && billingEnvironment && \(\s*<ConfigurationEditor/,
+  );
+  assert.match(
+    page,
+    /billingEnvironmentContract\.key,\s*isBillingEnvironmentHistory \? params\.cursor : undefined/,
+  );
+  assert.match(page, /keyName=\{WOO_BILLING_ENVIRONMENT_KEY\}/);
 });
 test("safe Save/Reset/Refresh, reason, conflicts, duplicate prevention and accessibility", () => {
   assert.match(editor, /processing\.current/);

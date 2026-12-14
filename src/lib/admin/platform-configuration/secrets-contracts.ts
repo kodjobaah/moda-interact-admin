@@ -196,7 +196,7 @@ export const PLATFORM_SECRET_CONTRACTS: readonly ConfigurationContract[] =
       key: "woocommerce.billing",
       title: "WooCommerce billing credentials",
       description:
-        "Hosted Woo billing API credentials; WOO_BILLING_ENVIRONMENT remains deployment-owned.",
+        "Enter the hosted Woo billing API credentials issued for the selected WooCommerce billing environment.",
       kind: "secret",
       requiredRole: "SUPER_ADMIN",
       canReset: false,

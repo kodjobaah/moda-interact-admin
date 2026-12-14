@@ -30,6 +30,9 @@ import { requirePlatformAdminPage } from "@/lib/auth/platform-admin";
 
 export const dynamic = "force-dynamic";
 
+const WOO_BILLING_CREDENTIALS_KEY = "woocommerce.billing";
+const WOO_BILLING_ENVIRONMENT_KEY = "woocommerce.billingEnvironment";
+
 export default async function PlatformConfigurationPage({
   searchParams,
 }: {
@@ -51,10 +54,17 @@ export default async function PlatformConfigurationPage({
     );
   }
   const contracts = publicContracts(PLATFORM_CONFIGURATION_REGISTRY, true);
-  const key = params.key ?? contracts[0]?.key;
-  if (!key) notFound();
+  const requestedKey = params.key ?? contracts[0]?.key;
+  if (!requestedKey) notFound();
+  const isBillingEnvironmentHistory =
+    requestedKey === WOO_BILLING_ENVIRONMENT_KEY;
+  const key = isBillingEnvironmentHistory
+    ? WOO_BILLING_CREDENTIALS_KEY
+    : requestedKey;
   const navigation = [
-    ...contracts,
+    ...contracts.filter(
+      (contract) => contract.key !== WOO_BILLING_ENVIRONMENT_KEY,
+    ),
     { key: SHOP_REMOVAL_KEY, title: tAdmin("shopRemoval.title") },
   ];
   if (key === SHOP_REMOVAL_KEY) {
@@ -77,9 +87,26 @@ export default async function PlatformConfigurationPage({
   const selected = contracts.find((contract) => contract.key === key);
   if (!selected) notFound();
   const isSecret = selected.kind === "secret";
-  const data = isSecret
-    ? await secretConfigurationPageData(key, params.cursor)
-    : await configurationPageData(key, params.cursor);
+  const billingEnvironmentContract =
+    key === WOO_BILLING_CREDENTIALS_KEY
+      ? contracts.find(
+          (contract) => contract.key === WOO_BILLING_ENVIRONMENT_KEY,
+        )
+      : undefined;
+  const [data, billingEnvironment] = await Promise.all([
+    isSecret
+      ? secretConfigurationPageData(
+          key,
+          isBillingEnvironmentHistory ? undefined : params.cursor,
+        )
+      : configurationPageData(key, params.cursor),
+    billingEnvironmentContract
+      ? configurationPageData(
+          billingEnvironmentContract.key,
+          isBillingEnvironmentHistory ? params.cursor : undefined,
+        )
+      : null,
+  ]);
   let senderPool = null;
   let senderPoolUnavailable = false;
   if (key === "messaging.sender") {
@@ -122,6 +149,13 @@ export default async function PlatformConfigurationPage({
           snapshot={data.snapshot}
         />
       ) : null}
+      {billingEnvironmentContract && billingEnvironment && (
+        <ConfigurationEditor
+          key={`${billingEnvironmentContract.key}:${billingEnvironment.snapshot.version}`}
+          contract={billingEnvironmentContract}
+          snapshot={billingEnvironment.snapshot}
+        />
+      )}
       {senderPool && (
         <WhatsAppSenderPool
           providerAccountId={senderPool.providerAccountId}
@@ -139,7 +173,15 @@ export default async function PlatformConfigurationPage({
         history={data.history}
         keyName={key}
         secret={isSecret}
+        title={billingEnvironment ? "Billing credentials history" : undefined}
       />
+      {billingEnvironment && (
+        <ConfigurationHistoryPanel
+          history={billingEnvironment.history}
+          keyName={WOO_BILLING_ENVIRONMENT_KEY}
+          title="Billing environment history"
+        />
+      )}
     </ConfigurationLayout>
   );
 }

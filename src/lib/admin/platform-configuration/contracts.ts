@@ -445,7 +445,7 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       kind: "policy",
       requiredRole: "SUPER_ADMIN",
       description:
-        "Save the intended WooCommerce billing environment. The API currently uses WOO_BILLING_ENVIRONMENT on Render for live routing.",
+        "Select the WooCommerce billing environment for all WooCommerce stores on this deployment. Until you save a selection, the API uses WOO_BILLING_ENVIRONMENT from Render.",
       canReset: false,
       fields: [
         {

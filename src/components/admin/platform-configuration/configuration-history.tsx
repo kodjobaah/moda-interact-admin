@@ -5,17 +5,19 @@ export function ConfigurationHistoryPanel({
   history,
   keyName,
   secret = false,
+  title = "Revision history",
 }: {
   history: ConfigurationHistory;
   keyName: string;
   secret?: boolean;
+  title?: string;
 }) {
   return (
     <section
-      aria-label="Configuration audit history"
+      aria-label={title}
       className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
     >
-      <h2 className="text-lg font-semibold text-gray-900">Revision history</h2>
+      <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
       <p className="mb-4 mt-1 text-xs text-gray-600">
         Most recent revisions first. Secret changes record the reason, operator,
         date and revision without exposing credential values. Secret reveals are
