@@ -21,6 +21,7 @@ export function Sidebar({
     | "platform-policy"
     | "background-runtime"
     | "recovery-retry-resolutions"
+    | "woocommerce-billing-operations"
     | "store-categories"
     | "whatsapp-templates"
     | "agent-instructions"
@@ -42,6 +43,7 @@ export function Sidebar({
     active === "platform-policy" ||
     active === "background-runtime" ||
     active === "recovery-retry-resolutions" ||
+    active === "woocommerce-billing-operations" ||
     active === "store-categories" ||
     active === "whatsapp-templates" ||
     active === "agent-instructions" ||
@@ -198,6 +200,17 @@ export function Sidebar({
                 className={`${base} !rounded-md px-3 py-2 text-sm ${active === "recovery-retry-resolutions" ? selected : idle}`}
               >
                 {adminI18n.t("nav.recoveryRetryResolutions")}
+              </Link>
+              <Link
+                href="/system-controls/woocommerce-billing-operations"
+                aria-current={
+                  active === "woocommerce-billing-operations"
+                    ? "page"
+                    : undefined
+                }
+                className={`${base} !rounded-md px-3 py-2 text-sm ${active === "woocommerce-billing-operations" ? selected : idle}`}
+              >
+                WooCommerce Billing Operations
               </Link>
               <Link
                 href="/system-controls/store-categories"
