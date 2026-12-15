@@ -22,6 +22,7 @@ export async function AdminShell({
     | "background-runtime"
     | "recovery-retry-resolutions"
     | "woocommerce-billing-operations"
+    | "shopify-billing-operations"
     | "store-categories"
     | "whatsapp-templates"
     | "agent-instructions"
