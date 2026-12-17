@@ -19,11 +19,13 @@ export function RecoveryDrawer({
   tab,
   params,
   delivery = null,
+  canRepair = false,
 }: {
   recovery: RecoveryDetail;
   tab: DrawerTab;
   params: Record<string, string>;
   delivery?: AdminRecoveryDeliveryResult | null;
+  canRepair?: boolean;
 }) {
   const closeHref = withParamUpdates("/", params, {
     recoveryId: null,
@@ -78,6 +80,14 @@ export function RecoveryDrawer({
             >
               {adminI18n.t("retryResolution.open")}
             </Link>
+            {canRepair && (
+              <Link
+                href={`/system-controls/recovery-repair?${new URLSearchParams({ recoveryId: recovery.id })}`}
+                className="mt-2 block text-sm font-medium text-[var(--brand-700)] underline"
+              >
+                Reconcile and retry
+              </Link>
+            )}
           </div>
           <Link
             href={closeHref}
