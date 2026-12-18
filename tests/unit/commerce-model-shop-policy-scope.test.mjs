@@ -1,23 +1,33 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadPolicyModule } from "./helpers/commerce-model-policy-module-harness.mjs";
-process.env.DEPLOYMENT_ENVIRONMENT_NAME ||= "development";
+let authSecret = "database-test-key";
 const signer = loadPolicyModule(
   "src/lib/admin/commerce-model-shop-policy-scope.ts",
-  { "node:crypto": await import("node:crypto") },
+  {
+    "node:crypto": await import("node:crypto"),
+    "@/lib/auth/environment": { isDevelopmentAuthBypass: () => false },
+    "@/lib/auth/platform-auth-credentials": {
+      resolveAdminAuthCredentials: async () => ({ authSecret }),
+    },
+  },
 );
-test("signed selected-tenant scope roundtrip is admin-bound and tamper resistant", () => {
+test("signed selected-tenant scope roundtrip is admin-bound and tamper resistant", async () => {
   const now = Date.now();
-  const issued = signer.issueLiveShopPolicyScope("shop-1", "admin-1", now);
+  const issued = await signer.issueLiveShopPolicyScope(
+    "shop-1",
+    "admin-1",
+    now,
+  );
   assert.equal(
-    signer.verifyLiveShopPolicyScope(issued, "admin-1", now),
+    await signer.verifyLiveShopPolicyScope(issued, "admin-1", now),
     "shop-1",
   );
-  assert.throws(
+  await assert.rejects(
     () => signer.verifyLiveShopPolicyScope(issued, "admin-2", now),
     /invalid or expired/,
   );
-  assert.throws(
+  await assert.rejects(
     () =>
       signer.verifyLiveShopPolicyScope(
         issued,
@@ -34,7 +44,7 @@ test("signed selected-tenant scope roundtrip is admin-bound and tamper resistant
       expiresAt: now + 1000,
     }),
   ).toString("base64url");
-  assert.throws(
+  await assert.rejects(
     () =>
       signer.verifyLiveShopPolicyScope(
         `${forged}.${signature}`,
@@ -43,8 +53,26 @@ test("signed selected-tenant scope roundtrip is admin-bound and tamper resistant
       ),
     /scope is invalid/,
   );
-  assert.throws(
+  await assert.rejects(
     () => signer.verifyLiveShopPolicyScope(`${payload}.AA`, "admin-1", now),
     /scope is invalid/,
+  );
+});
+
+test("a rotation of the resolved Admin auth secret invalidates existing scopes", async (t) => {
+  const issued = await signer.issueLiveShopPolicyScope("shop-1", "admin-1");
+  const originalSecret = authSecret;
+  t.after(() => {
+    authSecret = originalSecret;
+  });
+  authSecret = "rotated-database-test-key";
+  await assert.rejects(
+    signer.verifyLiveShopPolicyScope(issued, "admin-1"),
+    /scope is invalid/,
+  );
+  const fresh = await signer.issueLiveShopPolicyScope("shop-1", "admin-1");
+  assert.equal(
+    await signer.verifyLiveShopPolicyScope(fresh, "admin-1"),
+    "shop-1",
   );
 });

@@ -119,7 +119,7 @@ export default async function Home({ searchParams }: PageProps) {
   );
   const shopPolicyScope =
     selectedTenant && tab === "commerce" && canEditCommercePolicy
-      ? issueLiveShopPolicyScope(selectedTenant.id, principal.id)
+      ? await issueLiveShopPolicyScope(selectedTenant.id, principal.id)
       : null;
   const shopPolicyDashboard =
     selectedTenant && tab === "commerce" && canEditCommercePolicy

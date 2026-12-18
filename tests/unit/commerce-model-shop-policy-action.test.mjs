@@ -14,11 +14,17 @@ const shopFields = loadPolicyModule(
 );
 const conflict = class CommerceModelPolicyConflict extends Error {};
 const denied = class PlatformAdminUnauthorizedError extends Error {};
-process.env.DEPLOYMENT_ENVIRONMENT_NAME ||= "development";
 const scope = loadPolicyModule(
   "src/lib/admin/commerce-model-shop-policy-scope.ts",
-  { "node:crypto": await import("node:crypto") },
+  {
+    "node:crypto": await import("node:crypto"),
+    "@/lib/auth/environment": { isDevelopmentAuthBypass: () => false },
+    "@/lib/auth/platform-auth-credentials": {
+      resolveAdminAuthCredentials: async () => ({ authSecret: "test-key" }),
+    },
+  },
 );
+const validScope = await scope.issueLiveShopPolicyScope("shop-1", "admin-1");
 function fixture(role = "SUPER_ADMIN", { emptyShopPolicy = false } = {}) {
   let transactions = 0,
     commits = 0,
@@ -190,7 +196,7 @@ function fixture(role = "SUPER_ADMIN", { emptyShopPolicy = false } = {}) {
     const result = new FormData();
     for (const [key, value] of Object.entries({
       shopId: "shop-1",
-      shopPolicyScope: scope.issueLiveShopPolicyScope("shop-1", "admin-1"),
+      shopPolicyScope: validScope,
       expectedEditVersion: "2",
       reason: "Tenant-specific exception",
       override_deadlineMs: "on",
@@ -301,9 +307,9 @@ test("tampered, missing, expired, and other-admin scopes fail before transaction
   for (const token of [
     "",
     "invalid",
-    scope.issueLiveShopPolicyScope("shop-2", "admin-1"),
-    scope.issueLiveShopPolicyScope("shop-1", "other-admin"),
-    scope.issueLiveShopPolicyScope(
+    await scope.issueLiveShopPolicyScope("shop-2", "admin-1"),
+    await scope.issueLiveShopPolicyScope("shop-1", "other-admin"),
+    await scope.issueLiveShopPolicyScope(
       "shop-1",
       "admin-1",
       Date.now() - 9 * 60 * 60 * 1000,

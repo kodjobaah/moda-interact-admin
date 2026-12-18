@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import test from "node:test";
 import {
   loadPolicyModule,
@@ -9,6 +10,18 @@ import {
 function setup(role) {
   const h = createComponentHarness();
   const calls = [];
+  const scope = loadPolicyModule(
+    "src/lib/admin/commerce-model-shop-policy-scope.ts",
+    {
+      "node:crypto": crypto,
+      "@/lib/auth/environment": { isDevelopmentAuthBypass: () => false },
+      "@/lib/auth/platform-auth-credentials": {
+        resolveAdminAuthCredentials: async () => ({
+          authSecret: "database-test-key",
+        }),
+      },
+    },
+  );
   const pageModule = loadPolicyModule("src/app/(protected)/page.tsx", {
     "react/jsx-runtime": h.jsxRuntime,
     "@/components/admin/admin-shell": {
@@ -52,10 +65,7 @@ function setup(role) {
     "@/lib/admin/commerce-model-policy-fields": {
       canEditLiveCommerceBudget: (role) => role === "SUPER_ADMIN",
     },
-    "@/lib/admin/commerce-model-shop-policy-scope": {
-      issueLiveShopPolicyScope: (shopId, adminId) =>
-        `scope:${shopId}:${adminId}`,
-    },
+    "@/lib/admin/commerce-model-shop-policy-scope": scope,
     "@/lib/admin/commerce-model-shop-policy": {
       getLiveShopPolicyDashboard: async (id, page) => {
         calls.push([id, page]);
@@ -73,6 +83,7 @@ function setup(role) {
   });
   return {
     calls,
+    scope,
     async render() {
       const result = await pageModule.default({
         searchParams: Promise.resolve({
@@ -103,8 +114,14 @@ test("SUPER_ADMIN CommerceAgent tab requests selected Shop LIVE dashboard only",
   assert.deepEqual(f.calls, [["shop-1", 1]]);
 });
 
-test("page issues Shop scope from the server-resolved Tenant and current Admin", async () => {
+test("page signs the selected Tenant and current Admin with the resolved Admin credentials", async () => {
   const f = setup("SUPER_ADMIN"),
     table = await f.render();
-  assert.equal(table.props.shopPolicyScope, "scope:shop-1:admin");
+  assert.equal(
+    await f.scope.verifyLiveShopPolicyScope(
+      table.props.shopPolicyScope,
+      "admin",
+    ),
+    "shop-1",
+  );
 });

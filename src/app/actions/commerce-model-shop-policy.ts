@@ -42,7 +42,7 @@ export async function saveLiveShopBudgetAction(
     };
   }
   try {
-    const trustedShopId = verifyLiveShopPolicyScope(
+    const trustedShopId = await verifyLiveShopPolicyScope(
       form.get("shopPolicyScope"),
       principal.id,
     );

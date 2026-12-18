@@ -1,41 +1,29 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { isDevelopmentAuthBypass } from "@/lib/auth/environment";
+import { resolveAdminAuthCredentials } from "@/lib/auth/platform-auth-credentials";
 
-// Hosted Admin requires AUTH_SECRET. Development bypass may use an ephemeral
-// process key: restarting the server invalidates outstanding edit forms.
+// Development bypass may use an ephemeral key for outstanding edit forms.
 const developmentKey = randomBytes(32);
 const SCOPE_LIFETIME_MS = 8 * 60 * 60 * 1000;
 
 type ShopScope = { shopId: string; adminId: string; expiresAt: number };
 
-function signingKey(): string | Buffer {
-  const configured = process.env.AUTH_SECRET?.trim();
-  if (configured) return configured;
-  const deployment = (
-    process.env.DEPLOYMENT_ENVIRONMENT_NAME ?? process.env.NODE_ENV
-  )
-    ?.trim()
-    .toLowerCase();
-  if (deployment !== "development" || process.env.NODE_ENV === "production") {
-    throw new Error(
-      "AUTH_SECRET is required for Merchant policy authorization.",
-    );
-  }
-  return developmentKey;
-}
-
-function signature(payload: string) {
-  return createHmac("sha256", signingKey())
+async function signature(payload: string) {
+  const key = isDevelopmentAuthBypass()
+    ? process.env.AUTH_SECRET?.trim() || developmentKey
+    : (await resolveAdminAuthCredentials()).authSecret.trim();
+  return createHmac("sha256", key)
     .update("arch038-live-shop-policy.v1:")
     .update(payload)
     .digest();
 }
 
 /** Mint only after the server has resolved the selected Tenant and authenticated the administrator. */
-export function issueLiveShopPolicyScope(
+export async function issueLiveShopPolicyScope(
   shopId: string,
   adminId: string,
   now = Date.now(),
-): string {
+): Promise<string> {
   if (!shopId || !adminId)
     throw new Error("Merchant policy scope is unavailable.");
   const encoded = Buffer.from(
@@ -45,22 +33,23 @@ export function issueLiveShopPolicyScope(
       expiresAt: now + SCOPE_LIFETIME_MS,
     } satisfies ShopScope),
   ).toString("base64url");
-  return `${encoded}.${signature(encoded).toString("base64url")}`;
+  const signed = await signature(encoded);
+  return `${encoded}.${signed.toString("base64url")}`;
 }
 
 /** Fail closed on tampering, scope substitution, expiry, or a different authenticated Admin. */
-export function verifyLiveShopPolicyScope(
+export async function verifyLiveShopPolicyScope(
   token: unknown,
   adminId: string,
   now = Date.now(),
-): string {
+): Promise<string> {
   if (typeof token !== "string" || token.length > 4096)
     throw new Error("Merchant scope is invalid. Reload the selected tenant.");
   const pieces = token.split(".");
   if (pieces.length !== 2 || !pieces[0] || !pieces[1])
     throw new Error("Merchant scope is invalid. Reload the selected tenant.");
   const [encoded, supplied] = pieces as [string, string];
-  const expected = signature(encoded);
+  const expected = await signature(encoded);
   const provided = Buffer.from(supplied, "base64url");
   if (
     provided.length !== expected.length ||
