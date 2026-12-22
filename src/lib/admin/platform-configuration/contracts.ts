@@ -441,6 +441,97 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       },
     },
     {
+      key: "woocommerce.billingProvider",
+      title: "WooCommerce billing provider",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description:
+        "Choose the provider for new WooCommerce billing. Save the Stripe billing credentials before selecting Stripe. Existing paid subscriptions keep using their own provider.",
+      canReset: true,
+      defaultsOnRead: true,
+      fields: [
+        {
+          name: "provider",
+          label: "Billing provider",
+          description: "Choose WooCommerce Marketplace billing or Stripe.",
+          kind: "enum",
+          options: ["woocommerce", "stripe"],
+        },
+      ],
+      defaults: { provider: "woocommerce" },
+    },
+    {
+      key: "woocommerce.recoveryUrlPolicy",
+      title: "WooCommerce recovery URL policy",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description: "Control which WooCommerce storefront hostnames can start checkout recovery on this deployment.",
+      canReset: true,
+      defaultsOnRead: true,
+      defaults: {
+        enabled: false,
+        blockedHostSuffixes: "trycloudflare.com, ngrok-free.app, ngrok-free.dev",
+        allowedHosts: "",
+      },
+      fields: [
+        {
+          name: "enabled",
+          kind: "boolean",
+          label: "Enable the recovery URL policy",
+          description: "Apply the hostname rules when the API admits a checkout for recovery.",
+        },
+        {
+          name: "blockedHostSuffixes",
+          kind: "string",
+          label: "Blocked hostname suffixes",
+          description: "Enter comma-separated DNS names, such as trycloudflare.com.",
+          optional: true,
+          maxLength: 4096,
+        },
+        {
+          name: "allowedHosts",
+          kind: "string",
+          label: "Exact hostname exceptions",
+          description: "Enter comma-separated storefront hostnames that may use recovery.",
+          optional: true,
+          maxLength: 4096,
+        },
+      ],
+      validate(input) {
+        const fields = ["enabled", "blockedHostSuffixes", "allowedHosts"];
+        const values = input as Record<string, unknown>;
+        const fieldErrors: Record<string, string> = {};
+        for (const name of Object.keys(values)) {
+          if (!fields.includes(name)) fieldErrors[name] = "Unrecognised field.";
+        }
+        if (typeof values.enabled !== "boolean")
+          fieldErrors.enabled = "Choose true or false.";
+        const lists: Record<string, string> = {};
+        for (const name of ["blockedHostSuffixes", "allowedHosts"]) {
+          const value = values[name] ?? "";
+          if (typeof value !== "string" || value.length > 4096) {
+            fieldErrors[name] = "Enter up to 4,096 characters.";
+            continue;
+          }
+          const trimmed = value.trim();
+          if (trimmed && trimmed.split(",").some((entry) => {
+            const host = entry.trim().toLowerCase();
+            return host.length > 253 || !host.includes(".") ||
+              !host.split(".").every((label) =>
+                /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+              );
+          })) {
+            fieldErrors[name] = "Enter comma-separated DNS hostnames.";
+            continue;
+          }
+          lists[name] = trimmed;
+        }
+        return Object.keys(fieldErrors).length
+          ? { ok: false, fieldErrors, message: "Correct the highlighted fields." }
+          : { ok: true, values: { enabled: values.enabled, ...lists } };
+      },
+    },
+    {
       key: "woocommerce.billingEnvironment",
       title: "WooCommerce billing environment",
       kind: "policy",

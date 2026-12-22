@@ -108,6 +108,19 @@ export function validateSecretPayload(
         "Uncompressed XLSX limit cannot be lower than upload limit.",
       );
     }
+  } else if (key === "stripe.billing") {
+    if (
+      !/^[sr]k_(test|live)_[A-Za-z0-9_-]+$/.test(cleaned.secretKey as string) ||
+      !/^whsec_[A-Za-z0-9_-]+$/.test(cleaned.webhookSecret as string) ||
+      !/^prod_[A-Za-z0-9_-]{1,250}$/.test(
+        cleaned.subscriptionProductId as string,
+      )
+    ) {
+      throw new ConfigurationError(
+        "INVALID_INPUT",
+        "Enter a Stripe secret API key, webhook signing secret and product ID.",
+      );
+    }
   } else if (key === "shopify.partner") {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(cleaned.organizationId as string)) {
       throw new ConfigurationError(

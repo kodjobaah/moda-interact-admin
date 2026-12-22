@@ -41,6 +41,7 @@ test("closed secret purposes are registered once", () => {
       "shopify.oauth",
       "messaging.meta",
       "woocommerce.billing",
+      "stripe.billing",
       "shopify.partner",
       "shopify.appEvents",
       "messaging.sender",
@@ -48,7 +49,7 @@ test("closed secret purposes are registered once", () => {
       "ai.providers",
     ],
   );
-  assert.equal(PLATFORM_SECRET_CONTRACTS.length, 13);
+  assert.equal(PLATFORM_SECRET_CONTRACTS.length, 14);
   for (const contract of PLATFORM_SECRET_CONTRACTS) {
     assert.equal(contract.kind, "secret");
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -253,6 +254,42 @@ test("sealed secret storage rejects malformed, tampered, and oversized values", 
   );
 });
 
+test("Stripe billing accepts only the complete credential and product record", () => {
+  const credentials = {
+    secretKey: "sk_test_fixture",
+    webhookSecret: "whsec_fixture",
+    subscriptionProductId: "prod_fixture",
+  };
+  assert.deepEqual(
+    validateSecretPayload("stripe.billing", credentials),
+    credentials,
+  );
+  assert.throws(() =>
+    validateSecretPayload("stripe.billing", {
+      ...credentials,
+      secretKey: "pk_test_fixture",
+    }),
+  );
+  assert.throws(() =>
+    validateSecretPayload("stripe.billing", {
+      ...credentials,
+      subscriptionProductId: "price_fixture",
+    }),
+  );
+  assert.throws(() =>
+    validateSecretPayload("stripe.billing", {
+      ...credentials,
+      webhookSecret: "",
+    }),
+  );
+  assert.throws(() =>
+    validateSecretPayload("stripe.billing", {
+      ...credentials,
+      provider: "stripe",
+    }),
+  );
+});
+
 test("five reconciled groups use exact closed schemas", () => {
   const billing = {
     apiKey: "woo-billing-key",
@@ -386,6 +423,7 @@ test("five reconciled groups use exact closed schemas", () => {
 test("reconciled secrets keep canonical AAD binding", () => {
   for (const purpose of [
     "woocommerce.billing",
+    "stripe.billing",
     "shopify.partner",
     "shopify.appEvents",
     "messaging.sender",

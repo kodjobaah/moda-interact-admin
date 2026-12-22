@@ -41,6 +41,7 @@ test("production allowlist has canonical policy groups including preview storage
     [
       "commerce.recoveryExecution",
       "woo.couponSync",
+      "woocommerce.billingProvider",
       "woocommerce.billingEnvironment",
       "speech.transcription",
       "commerce.previewStorage",
@@ -57,7 +58,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    77,
+    78,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
