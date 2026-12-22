@@ -7,6 +7,7 @@ export type PlatformBillingPolicyInput = {
   absoluteOutboundHardLimit: number;
   defaultWarningPercent: number;
   lifetimeFreeRecoveryAllowance: number;
+  dailyLifetimeFreeRecoveryLimit: number | null;
   minimumUpgradePremiumBps: number;
   defaultOutboundSoftLimit: number;
   defaultOutboundHardLimit: number;
@@ -110,6 +111,14 @@ export function parsePlatformBillingPolicyForm(
   if (lifetimeFreeRecoveryAllowance < 0) {
     throw new Error("Lifetime Free recovery grant must be non-negative.");
   }
+  const rawDailyLimit = formData.get("dailyLifetimeFreeRecoveryLimit");
+  const dailyLifetimeFreeRecoveryLimit =
+    rawDailyLimit === null || rawDailyLimit === ""
+      ? null
+      : requiredInt(rawDailyLimit, "Daily lifetime credit limit");
+  if (dailyLifetimeFreeRecoveryLimit !== null &&
+    (dailyLifetimeFreeRecoveryLimit < 0 || dailyLifetimeFreeRecoveryLimit > 2147483647))
+    throw new Error("Daily lifetime credit limit must be between 0 and 2147483647.");
   const minimumUpgradePremiumValue = formData.get("minimumUpgradePremiumBps");
   const minimumUpgradePremiumBps =
     minimumUpgradePremiumValue === null || minimumUpgradePremiumValue === ""
@@ -128,6 +137,7 @@ export function parsePlatformBillingPolicyForm(
     absoluteOutboundHardLimit,
     defaultWarningPercent,
     lifetimeFreeRecoveryAllowance,
+    dailyLifetimeFreeRecoveryLimit,
     minimumUpgradePremiumBps,
     defaultOutboundSoftLimit,
     defaultOutboundHardLimit,
