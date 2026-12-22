@@ -441,6 +441,26 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       },
     },
     {
+      key: "woocommerce.billingProvider",
+      title: "WooCommerce billing provider",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description:
+        "Choose the provider for new WooCommerce billing. Save the Stripe billing credentials before selecting Stripe. Existing paid subscriptions keep using their own provider.",
+      canReset: true,
+      defaultsOnRead: true,
+      fields: [
+        {
+          name: "provider",
+          label: "Billing provider",
+          description: "Choose WooCommerce Marketplace billing or Stripe.",
+          kind: "enum",
+          options: ["woocommerce", "stripe"],
+        },
+      ],
+      defaults: { provider: "woocommerce" },
+    },
+    {
       key: "woocommerce.billingEnvironment",
       title: "WooCommerce billing environment",
       kind: "policy",
