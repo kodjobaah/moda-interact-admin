@@ -212,6 +212,26 @@ export const PLATFORM_SECRET_CONTRACTS: readonly ConfigurationContract[] =
       ],
     },
     {
+      key: "stripe.billing",
+      title: "Stripe billing credentials",
+      description:
+        "Stripe credentials and subscription product for this deployment. Use the API key, webhook signing secret and product ID from the same Stripe sandbox when testing.",
+      kind: "secret",
+      requiredRole: "SUPER_ADMIN",
+      canReset: false,
+      fields: [
+        secret("secretKey", "Stripe secret API key"),
+        secret("webhookSecret", "Stripe webhook signing secret"),
+        {
+          name: "subscriptionProductId",
+          label: "Stripe subscription product ID",
+          kind: "string",
+          maxLength: 255,
+          description: "The Stripe Product ID beginning with prod_.",
+        },
+      ],
+    },
+    {
       key: "shopify.partner",
       title: "Shopify Partner API credentials",
       description:
@@ -361,6 +381,7 @@ export type SecretPurpose =
   | "shopify.oauth"
   | "messaging.meta"
   | "woocommerce.billing"
+  | "stripe.billing"
   | "shopify.partner"
   | "shopify.appEvents"
   | "messaging.sender"
