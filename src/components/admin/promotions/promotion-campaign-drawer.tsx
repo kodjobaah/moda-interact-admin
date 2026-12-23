@@ -1,3 +1,4 @@
+import type { BillingPlanKind } from "@prisma/client";
 import { AdminDetailDrawer } from "@/components/admin/admin-detail-drawer";
 import { PromotionCampaignForm } from "@/components/admin/promotions/promotion-campaign-form";
 import type { PromotionCampaignRow } from "@/lib/admin/promotions/campaigns";
@@ -11,7 +12,12 @@ export function PromotionCampaignDrawer({
   register,
 }: {
   campaign?: PromotionCampaignRow;
-  plans: { id: string; name: string; shopifyPlanHandle: string }[];
+  plans: {
+    id: string;
+    name: string;
+    shopifyPlanHandle: string;
+    kind: BillingPlanKind;
+  }[];
   shops: { id: string; domain: string }[];
   params: Record<string, string>;
   register: boolean;

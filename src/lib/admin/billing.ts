@@ -361,6 +361,7 @@ export async function getTenantBilling(
                   quantity: true,
                   committedQuantity: true,
                   reservedQuantity: true,
+                  billingPeriod: { select: { periodEnd: true, status: true } },
                   campaign: {
                     select: {
                       scope: true,

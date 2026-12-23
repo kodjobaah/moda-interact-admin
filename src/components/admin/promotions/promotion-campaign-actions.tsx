@@ -105,7 +105,8 @@ export function PromotionCampaignActions({
     campaign.status === "DRAFT" && campaign.translationCount === 20;
   const canEdit = campaign.status === "DRAFT";
   const canReactivate =
-    campaign.status === "CLOSED" || campaign.state === "EXPIRED";
+    campaign.translationCount === 20 &&
+    (campaign.status === "CLOSED" || campaign.state === "EXPIRED");
   const canDeactivate =
     campaign.status === "ACTIVE" && campaign.state !== "EXPIRED";
   const canCloseDraft = campaign.status === "DRAFT";

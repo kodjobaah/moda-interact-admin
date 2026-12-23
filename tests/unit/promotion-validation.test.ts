@@ -123,3 +123,48 @@ test("reopen requires an expiry after the start and in the future", () => {
     ),
   );
 });
+
+test("first paid billing cycle is a promotion type independently of the selected plan", () => {
+  const eligibilityType = "FIRST_PAID_BILLING_CYCLE";
+  for (const targetPlanId of ["starter-id", "growth-id"]) {
+    assert.equal(
+      parsePromotionCampaignForm(
+        form({
+          ...common,
+          scope: "PLAN",
+          targetPlanId,
+          eligibilityType,
+        }),
+      ).targetPlanId,
+      targetPlanId,
+    );
+  }
+  assert.throws(
+    () =>
+      parsePromotionCampaignForm(
+        form({
+          ...common,
+          scope: "GLOBAL",
+          eligibilityType,
+        }),
+      ),
+    /must target a paid plan/i,
+  );
+  assert.throws(
+    () =>
+      parsePromotionCampaignForm(
+        form({
+          ...common,
+          scope: "PLAN",
+          targetPlanId: "starter-id",
+          eligibilityType: "UNSUPPORTED",
+        }),
+      ),
+    /invalid promotion type/i,
+  );
+  assert.equal(
+    parsePromotionCampaignForm(form({ ...common, scope: "GLOBAL" }))
+      .eligibilityType,
+    "STANDARD",
+  );
+});

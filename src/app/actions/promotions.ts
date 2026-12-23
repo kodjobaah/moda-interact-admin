@@ -21,10 +21,9 @@ import {
   type PromotionCampaignFormValues,
 } from "@/lib/admin/promotions/validation";
 import {
-  NEW_PROMOTION_TRANSLATION_CAMPAIGN_ID,
-  parseCompletedPromotionTranslationPackage,
-} from "@/lib/admin/promotions/translations";
-import { TRANSLATION_WORKBOOK_LOCALES } from "@/lib/admin/translation-workbook-common";
+  hasCompletePromotionTranslations,
+  savePromotionTranslationSource,
+} from "@/lib/admin/promotions/automatic-translations";
 
 async function auditAdminId(
   principal: Awaited<ReturnType<typeof requirePlatformAdminMutation>>,
@@ -85,9 +84,15 @@ async function resolveTarget(
   if (values.scope === "PLAN") {
     const plan = await transaction.billingPlan.findUnique({
       where: { id: values.targetPlanId! },
-      select: { id: true },
+      select: { id: true, kind: true },
     });
     if (!plan) throw new Error("Billing plan target was not found.");
+    if (
+      values.eligibilityType === "FIRST_PAID_BILLING_CYCLE" &&
+      plan.kind !== "PAID_METERED"
+    ) {
+      throw new Error("First-cycle promotions must target a paid plan.");
+    }
   }
   if (values.scope === "SHOP") {
     const shop = await transaction.shop.findUnique({
@@ -103,25 +108,12 @@ function campaignData(values: PromotionCampaignFormValues) {
     name: values.name,
     scope: values.scope as PromotionTargetScope,
     quantity: values.quantity,
+    eligibilityType: values.eligibilityType,
     targetPlanId: values.targetPlanId,
     targetShopId: values.targetShopId,
     startsAt: values.startsAt,
     expiresAt: values.expiresAt,
   };
-}
-
-function completeTranslationCount(
-  translations: Array<{
-    locale: string;
-    merchantTitle: string;
-    merchantDescription: string;
-  }>,
-) {
-  return translations.filter(
-    (translation) =>
-      translation.merchantTitle.trim() &&
-      translation.merchantDescription.trim(),
-  ).length;
 }
 
 export async function mutatePromotionCampaignAction(
@@ -156,17 +148,9 @@ export async function mutatePromotionCampaignAction(
             merchantDescription: true,
           },
         });
-      if (
-        translations.length !== TRANSLATION_WORKBOOK_LOCALES.length ||
-        completeTranslationCount(translations) !==
-          TRANSLATION_WORKBOOK_LOCALES.length ||
-        TRANSLATION_WORKBOOK_LOCALES.some(
-          ({ locale }) =>
-            !translations.some((translation) => translation.locale === locale),
-        )
-      ) {
+      if (!hasCompletePromotionTranslations(translations)) {
         throw new Error(
-          "Complete all 20 merchant translations before activating this campaign.",
+          "Wait for all 20 automatic translations before activating this campaign.",
         );
       }
       const english = translations.find(
@@ -180,6 +164,7 @@ export async function mutatePromotionCampaignAction(
         merchantDescription: english?.merchantDescription ?? null,
         scope: existing.scope,
         quantity: existing.quantity,
+        eligibilityType: existing.eligibilityType,
         targetPlanId: existing.targetPlanId,
         targetShopId: existing.targetShopId,
         startsAt: existing.startsAt,
@@ -228,6 +213,22 @@ export async function mutatePromotionCampaignAction(
       if (expiresAt && Number.isNaN(expiresAt.getTime())) {
         throw new Error("Expiry time is invalid.");
       }
+      if (intent === "reopen") {
+        const translations =
+          await transaction.promotionCampaignTranslation.findMany({
+            where: { promotionCampaignId: id },
+            select: {
+              locale: true,
+              merchantTitle: true,
+              merchantDescription: true,
+            },
+          });
+        if (!hasCompletePromotionTranslations(translations)) {
+          throw new Error(
+            "Wait for all 20 automatic translations before reactivating this campaign.",
+          );
+        }
+      }
       await mutatePromotionCampaignLifecycle(transaction, {
         id,
         intent,
@@ -250,32 +251,10 @@ export async function mutatePromotionCampaignAction(
   }
 
   const values = parsePromotionCampaignForm(formData);
-  const rawTranslation = formData.get("translationJson");
-  const translationCampaignId =
-    values.intent === "create"
-      ? NEW_PROMOTION_TRANSLATION_CAMPAIGN_ID
-      : values.id;
-  if (!translationCampaignId || typeof rawTranslation !== "string") {
-    throw new Error(
-      "Complete and upload all 20 merchant translations before saving this campaign.",
-    );
-  }
-  const parsedTranslations = parseCompletedPromotionTranslationPackage(
-    rawTranslation,
-    {
-      campaignId: translationCampaignId,
-      campaignInternalName: values.name,
-      sourceMerchantTitle: values.merchantTitle,
-      sourceMerchantDescription: values.merchantDescription ?? "",
-    },
-  );
-  if (!parsedTranslations.valid || !parsedTranslations.package) {
-    throw new Error(
-      parsedTranslations.issues.map((entry) => entry.message).join("; ") ||
-        "Complete and upload all 20 merchant translations before saving this campaign.",
-    );
-  }
-  const completedTranslations = parsedTranslations.package.translations;
+  const source = {
+    merchantTitle: values.merchantTitle,
+    merchantDescription: values.merchantDescription ?? "",
+  };
   let createdId: string | null = null;
 
   await prisma.$transaction(async (transaction) => {
@@ -284,20 +263,17 @@ export async function mutatePromotionCampaignAction(
       const campaign = await transaction.promotionCampaign.create({
         data: {
           ...campaignData(values),
-          translations: {
-            create: Object.entries(completedTranslations).map(
-              ([locale, value]) => ({
-                locale,
-                merchantTitle: value.merchantTitle,
-                merchantDescription: value.merchantDescription,
-              }),
-            ),
-          },
           status: PromotionCampaignStatus.DRAFT,
           createdByPlatformAdminId: adminId,
         },
       });
       createdId = campaign.id;
+      await savePromotionTranslationSource(
+        transaction,
+        campaign.id,
+        adminId,
+        source,
+      );
       await transaction.promotionCampaignEvent.create({
         data: {
           campaignId: campaign.id,
@@ -330,17 +306,12 @@ export async function mutatePromotionCampaignAction(
     if (result.count !== 1)
       throw new Error("Promotion campaign changed; reload and retry.");
 
-    await transaction.promotionCampaignTranslation.deleteMany({
-      where: { promotionCampaignId: existing.id },
-    });
-    await transaction.promotionCampaignTranslation.createMany({
-      data: Object.entries(completedTranslations).map(([locale, value]) => ({
-        promotionCampaignId: existing.id,
-        locale,
-        merchantTitle: value.merchantTitle,
-        merchantDescription: value.merchantDescription,
-      })),
-    });
+    await savePromotionTranslationSource(
+      transaction,
+      existing.id,
+      adminId,
+      source,
+    );
   });
   revalidatePath("/promotions");
   if (createdId)
