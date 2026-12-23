@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { BillingPlanKind, PromotionEligibilityType } from "@prisma/client";
 import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
+import { MODA_SUPPORTED_LANGUAGE_TAGS } from "@modainteract/moda-interact-shared/internationalization";
 import { mutatePromotionCampaignAction } from "@/app/actions/promotions";
 import type { PromotionCampaignRow } from "@/lib/admin/promotions/campaigns";
 import {
   PROMOTION_SCOPES,
   type PromotionScope,
 } from "@/lib/admin/promotions/validation";
-import { PromotionTranslationWorkbook } from "@/components/admin/promotions/promotion-translation-workbook";
-import {
-  buildPromotionTranslationTemplate,
-  NEW_PROMOTION_TRANSLATION_CAMPAIGN_ID,
-  type PromotionTranslationParseResult,
-} from "@/lib/admin/promotions/translations";
 
 const inputClass =
   "w-full rounded-md border border-gray-300 bg-white p-2 text-sm outline-none focus:border-[var(--brand-500)] focus:ring-2 focus:ring-[var(--brand-200)]";
@@ -68,7 +65,12 @@ export function PromotionCampaignForm({
   shops,
 }: {
   campaign?: PromotionCampaignRow;
-  plans: { id: string; name: string; shopifyPlanHandle: string }[];
+  plans: {
+    id: string;
+    name: string;
+    shopifyPlanHandle: string;
+    kind: BillingPlanKind;
+  }[];
   shops: { id: string; domain: string }[];
 }) {
   const persistedEnglishTitle = campaign?.englishMerchantTitle ?? "";
@@ -77,59 +79,39 @@ export function PromotionCampaignForm({
   const [scope, setScope] = useState<PromotionScope>(
     campaign?.scope ?? "GLOBAL",
   );
+  const [eligibilityType, setEligibilityType] =
+    useState<PromotionEligibilityType>(campaign?.eligibilityType ?? "STANDARD");
   const [name, setName] = useState(campaign?.name ?? "");
   const [merchantTitle, setMerchantTitle] = useState(persistedEnglishTitle);
   const [merchantDescription, setMerchantDescription] = useState(
     persistedEnglishDescription,
   );
-  const [translationJson, setTranslationJson] = useState("");
-  const [translationResult, setTranslationResult] =
-    useState<PromotionTranslationParseResult | null>(null);
-
   const editable = !campaign || campaign.status === "DRAFT";
-  const sourceMatchesPersisted = Boolean(
-    campaign &&
-    merchantTitle.trim() === persistedEnglishTitle.trim() &&
-    merchantDescription.trim() === persistedEnglishDescription.trim(),
-  );
-  const translationsRetained = Boolean(
-    campaign && sourceMatchesPersisted && campaign.translationCount === 20,
-  );
   const translationSourceReady = Boolean(
     name.trim() && merchantTitle.trim() && merchantDescription.trim(),
   );
-  const translationTemplate = buildPromotionTranslationTemplate({
-    campaignId: campaign?.id ?? NEW_PROMOTION_TRANSLATION_CAMPAIGN_ID,
-    campaignInternalName: name,
-    sourceMerchantTitle: merchantTitle,
-    sourceMerchantDescription: merchantDescription,
-    translations:
-      campaign && sourceMatchesPersisted ? campaign.translations : undefined,
-  });
-  const uploadedTranslationMatchesCurrent = Boolean(
-    translationResult?.valid &&
-    translationResult.package &&
-    translationResult.package._meta.campaignId ===
-      translationTemplate._meta.campaignId &&
-    translationResult.package._meta.campaignInternalName ===
-      translationTemplate._meta.campaignInternalName &&
-    translationResult.package._meta.sourceMerchantTitle ===
-      translationTemplate._meta.sourceMerchantTitle &&
-    translationResult.package._meta.sourceMerchantDescription ===
-      translationTemplate._meta.sourceMerchantDescription,
+  const localesTotal = MODA_SUPPORTED_LANGUAGE_TAGS.length;
+  const translationsPending =
+    editable &&
+    (campaign?.translationRunStatus === "PENDING" ||
+      campaign?.translationRunStatus === "PROCESSING" ||
+      campaign?.translationRunStatus === "READY_TO_APPLY");
+  const translationsFailed =
+    campaign?.translationRunStatus === "FAILED" ||
+    campaign?.translationRunStatus === "STALE";
+  const englishChanged = Boolean(
+    campaign &&
+    (merchantTitle.trim() !== persistedEnglishTitle ||
+      merchantDescription.trim() !== persistedEnglishDescription),
   );
-  const translationsReady =
-    translationsRetained || uploadedTranslationMatchesCurrent;
-  const validTranslationJson = uploadedTranslationMatchesCurrent
-    ? translationJson
-    : translationsRetained
-      ? JSON.stringify(translationTemplate)
-      : "";
-  const templateCompleteCount = sourceMatchesPersisted
-    ? (campaign?.translationCount ?? 1)
-    : translationSourceReady
-      ? 1
-      : 0;
+  const router = useRouter();
+  useEffect(() => {
+    if (!translationsPending) return;
+    const refresh = window.setInterval(() => {
+      if (!document.hidden) router.refresh();
+    }, 8000);
+    return () => window.clearInterval(refresh);
+  }, [router, translationsPending]);
 
   return (
     <form
@@ -137,7 +119,7 @@ export function PromotionCampaignForm({
       className="space-y-4"
       onSubmitCapture={(event) => {
         const form = event.currentTarget;
-        if (!translationSourceReady || !translationsReady) {
+        if (!translationSourceReady) {
           event.preventDefault();
           return;
         }
@@ -154,11 +136,6 @@ export function PromotionCampaignForm({
         value={campaign ? "update" : "create"}
       />
       {campaign ? <input type="hidden" name="id" value={campaign.id} /> : null}
-      <input
-        type="hidden"
-        name="translationJson"
-        value={validTranslationJson}
-      />
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-gray-700 sm:col-span-2">
           Internal campaign name
@@ -206,7 +183,11 @@ export function PromotionCampaignForm({
             className={inputClass}
             name="scope"
             value={scope}
-            onChange={(event) => setScope(event.target.value as PromotionScope)}
+            onChange={(event) => {
+              const selectedScope = event.target.value as PromotionScope;
+              setScope(selectedScope);
+              if (selectedScope !== "PLAN") setEligibilityType("STANDARD");
+            }}
             disabled={!editable}
           >
             {PROMOTION_SCOPES.map((value) => (
@@ -215,6 +196,32 @@ export function PromotionCampaignForm({
               </option>
             ))}
           </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Promotion type
+          <select
+            className={inputClass}
+            name="eligibilityType"
+            value={eligibilityType}
+            onChange={(event) =>
+              setEligibilityType(event.target.value as PromotionEligibilityType)
+            }
+            disabled={!editable}
+          >
+            <option value="STANDARD">Standard</option>
+            <option
+              value="FIRST_PAID_BILLING_CYCLE"
+              disabled={scope !== "PLAN"}
+            >
+              First paid billing cycle
+            </option>
+          </select>
+          {eligibilityType === "FIRST_PAID_BILLING_CYCLE" ? (
+            <span className="mt-1 block font-normal">
+              Each eligible store can claim once. The credits expire when its
+              first paid cycle ends.
+            </span>
+          ) : null}
         </label>
         <label className="text-sm font-medium text-gray-700">
           Recovery credits
@@ -236,10 +243,18 @@ export function PromotionCampaignForm({
             name="targetPlanId"
             defaultValue={campaign?.targetPlanId ?? ""}
             disabled={scope !== "PLAN" || !editable}
+            required={scope === "PLAN" && editable}
           >
             <option value="">Select a plan</option>
             {plans.map((plan) => (
-              <option key={plan.id} value={plan.id}>
+              <option
+                key={plan.id}
+                value={plan.id}
+                disabled={
+                  eligibilityType === "FIRST_PAID_BILLING_CYCLE" &&
+                  plan.kind !== "PAID_METERED"
+                }
+              >
                 {plan.name} ({plan.shopifyPlanHandle})
               </option>
             ))}
@@ -273,7 +288,9 @@ export function PromotionCampaignForm({
           />
         </label>
         <label className="text-sm font-medium text-gray-700">
-          Expires at
+          {eligibilityType === "FIRST_PAID_BILLING_CYCLE"
+            ? "Claims close at"
+            : "Expires at"}
           <input
             className={inputClass}
             name="expiresAt"
@@ -286,25 +303,33 @@ export function PromotionCampaignForm({
       </div>
       {editable ? (
         <>
-          <PromotionTranslationWorkbook
-            completeCount={templateCompleteCount}
-            template={translationTemplate}
-            translationsRetained={translationsRetained}
-            disabled={!translationSourceReady}
-            onChange={(rawJson, result) => {
-              setTranslationJson(rawJson);
-              setTranslationResult(result);
-            }}
-          />
-          {!translationsReady ? (
-            <p className="text-sm font-semibold text-amber-700">
-              Complete and upload all 20 merchant translations before saving
-              this campaign.
-            </p>
-          ) : null}
+          <section
+            className="space-y-1 rounded-md border bg-gray-50 p-4 text-sm"
+            role="status"
+          >
+            <h3 className="font-semibold">Translations</h3>
+            {englishChanged || !campaign ? (
+              <p>
+                Saving the English copy generates translations automatically.
+                You can activate the campaign when all {localesTotal} languages
+                are ready.
+              </p>
+            ) : translationsPending ? (
+              <p>
+                {campaign.translationCount} / {localesTotal} languages ready.
+                Translations are in progress.
+              </p>
+            ) : translationsFailed ? (
+              <p>Translation failed. Save the draft again to retry.</p>
+            ) : campaign.translationCount === localesTotal ? (
+              <p>All {localesTotal} languages are ready.</p>
+            ) : (
+              <p>Save this draft to generate the remaining translations.</p>
+            )}
+          </section>
           <PromotionCampaignSubmitButton
             isUpdate={Boolean(campaign)}
-            disabled={!translationSourceReady || !translationsReady}
+            disabled={!translationSourceReady}
           />
         </>
       ) : (

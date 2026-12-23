@@ -1,3 +1,5 @@
+import type { PromotionEligibilityType } from "@prisma/client";
+
 export const PROMOTION_SCOPES = ["GLOBAL", "PLAN", "SHOP"] as const;
 export type PromotionScope = (typeof PROMOTION_SCOPES)[number];
 
@@ -9,6 +11,7 @@ export type PromotionCampaignFormValues = {
   merchantDescription: string | null;
   scope: PromotionScope;
   quantity: number;
+  eligibilityType: PromotionEligibilityType;
   targetPlanId: string | null;
   targetShopId: string | null;
   startsAt: Date;
@@ -61,6 +64,7 @@ export function validatePromotionCampaignTerms(values: {
   merchantDescription: string | null;
   scope: PromotionScope;
   quantity: number;
+  eligibilityType?: PromotionEligibilityType;
   targetPlanId: string | null;
   targetShopId: string | null;
   startsAt: Date;
@@ -71,6 +75,12 @@ export function validatePromotionCampaignTerms(values: {
     values.targetPlanId,
     values.targetShopId,
   );
+  if (
+    values.eligibilityType === "FIRST_PAID_BILLING_CYCLE" &&
+    values.scope !== "PLAN"
+  ) {
+    throw new Error("First-cycle promotions must target a paid plan.");
+  }
   if (
     !Number.isSafeInteger(values.quantity) ||
     values.quantity <= 0 ||
@@ -133,6 +143,13 @@ export function parsePromotionCampaignForm(
     formData.get("merchantDescription"),
     "English merchant description",
   );
+  const eligibilityType = text(formData.get("eligibilityType")) || "STANDARD";
+  if (
+    eligibilityType !== "STANDARD" &&
+    eligibilityType !== "FIRST_PAID_BILLING_CYCLE"
+  ) {
+    throw new Error("Invalid promotion type.");
+  }
   const values = {
     id: text(formData.get("id")) || null,
     intent: intent as "create" | "update" | "activate",
@@ -141,6 +158,7 @@ export function parsePromotionCampaignForm(
     merchantDescription: description || null,
     scope: scope as PromotionScope,
     quantity: requiredPositiveInteger(formData.get("quantity"), "Quantity"),
+    eligibilityType: eligibilityType as PromotionEligibilityType,
     targetPlanId,
     targetShopId,
     startsAt,

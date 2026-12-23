@@ -55,6 +55,7 @@ type Promotion = {
     quantity: number;
     committedQuantity: number;
     reservedQuantity: number;
+    billingPeriod?: { periodEnd: Date; status: string } | null;
     campaign: {
       scope: string;
       targetPlanId: string | null;
@@ -235,11 +236,13 @@ export function projectTenantCreditBalances(
       (campaign.scope === "SHOP" &&
         campaign.targetShopId === shop.id &&
         campaign.targetPlanId === null);
+    const expiresAt = grant.billingPeriod?.periodEnd ?? campaign.expiresAt;
     const inactive =
       !matches ||
       campaign.status !== "ACTIVE" ||
       campaign.startsAt > now ||
-      campaign.expiresAt <= now ||
+      expiresAt <= now ||
+      (grant.billingPeriod && grant.billingPeriod.status !== "OPEN") ||
       !["ACTIVE", "TRIALING"].includes(facts.status);
     result.promotional = balance(
       {
@@ -247,7 +250,7 @@ export function projectTenantCreditBalances(
         committedQuantity: grant.committedQuantity,
         reservedQuantity: grant.reservedQuantity,
       },
-      { inactive, expiresAt: campaign.expiresAt },
+      { inactive, expiresAt },
     );
   }
   return result;

@@ -93,15 +93,8 @@ const reportPage = fs.readFileSync(
   path.join(root, "src/app/(protected)/promotions/[campaignId]/page.tsx"),
   "utf8",
 );
-const promotionTranslations = fs.readFileSync(
-  path.join(
-    root,
-    "src/components/admin/promotions/promotion-translation-workbook.tsx",
-  ),
-  "utf8",
-);
-const translationDropzone = fs.readFileSync(
-  path.join(root, "src/components/admin/translation-workbook-dropzone.tsx"),
+const automaticTranslations = fs.readFileSync(
+  path.join(root, "src/lib/admin/promotions/automatic-translations.ts"),
   "utf8",
 );
 
@@ -274,37 +267,19 @@ test("catalogue lifecycle controls use edit/activate/deactivate/reactivate seman
   assert.match(action, /returnTo\.startsWith\("\/promotions"\)/);
 });
 
-test("promotion translations use the shared drag-and-drop workbook control", () => {
-  assert.match(promotionTranslations, /TranslationWorkbookDropzone/);
+test("promotion drafts queue automatic translation from the English copy", () => {
+  assert.doesNotMatch(form, /name="translationJson"/);
+  assert.doesNotMatch(form, /PromotionTranslationWorkbook/);
+  assert.match(form, /generates translations automatically/);
+  assert.match(form, /First paid billing cycle/);
+  assert.match(action, /savePromotionTranslationSource\(\s*transaction,/);
+  assert.match(action, /hasCompletePromotionTranslations\(translations\)/);
+  assert.match(automaticTranslations, /resolveAutomaticTranslationModel/);
+  assert.match(automaticTranslations, /merchantPricingTranslationRun\.create/);
   assert.match(
-    promotionTranslations,
-    /already contains all 20 supported languages, the English merchant title/,
+    automaticTranslations,
+    /merchantPricingTranslationItem\.createMany/,
   );
-  assert.match(
-    translationDropzone,
-    /Drop your completed \.xlsx spreadsheet here/,
-  );
-  assert.match(translationDropzone, /Choose spreadsheet/);
-  assert.match(translationDropzone, /Upload one spreadsheet at a time\./);
-});
-
-test("promotion draft and all translations are saved atomically", () => {
-  assert.match(form, /name="translationJson"/);
-  assert.match(form, /NEW_PROMOTION_TRANSLATION_CAMPAIGN_ID/);
-  assert.match(form, /translationsReady/);
-  assert.match(
-    form,
-    /Complete and upload all 20 merchant translations before saving/,
-  );
-  assert.doesNotMatch(promotionTranslations, /<form action=/);
-  assert.doesNotMatch(action, /importPromotionTranslationsAction/);
-  assert.match(action, /parseCompletedPromotionTranslationPackage/);
-  assert.match(action, /Object\.entries\(completedTranslations\)/);
-  assert.match(
-    action,
-    /promotionCampaign\.create\([\s\S]*translations: \{[\s\S]*create:/,
-  );
-  assert.match(action, /promotionCampaignTranslation\.createMany/);
 });
 
 test("promotion catalogue uses a URL-driven drawer and bounded server pagination", () => {

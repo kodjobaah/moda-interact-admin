@@ -1,7 +1,9 @@
 import type {
+  MerchantPricingTranslationRunStatus,
   Prisma,
   PromotionCampaignEventType,
   PromotionCampaignStatus,
+  PromotionEligibilityType,
   PromotionTargetScope,
 } from "@prisma/client";
 import { requirePlatformAdminRead } from "@/lib/auth/platform-admin";
@@ -21,6 +23,7 @@ export type PromotionCampaignSummary = {
   translationCount: number;
   scope: PromotionTargetScope;
   quantity: number;
+  eligibilityType: PromotionEligibilityType;
   targetPlanId: string | null;
   targetPlanName: string | null;
   targetShopId: string | null;
@@ -41,6 +44,7 @@ export type PromotionCampaignRow = PromotionCampaignSummary & {
   requiresNewExpiry: boolean;
   englishMerchantTitle: string;
   englishMerchantDescription: string | null;
+  translationRunStatus: MerchantPricingTranslationRunStatus | null;
   translations: Array<{
     locale: string;
     merchantTitle: string;
@@ -71,6 +75,7 @@ function summaryFromCampaign(
     name: string;
     scope: PromotionTargetScope;
     quantity: number;
+    eligibilityType: PromotionEligibilityType;
     targetPlanId: string | null;
     targetPlan: { name: string } | null;
     targetShopId: string | null;
@@ -94,6 +99,7 @@ function summaryFromCampaign(
     translationCount: campaign._count.translations,
     scope: campaign.scope,
     quantity: campaign.quantity,
+    eligibilityType: campaign.eligibilityType,
     targetPlanId: campaign.targetPlanId,
     targetPlanName: campaign.targetPlan?.name ?? null,
     targetShopId: campaign.targetShopId,
@@ -115,6 +121,7 @@ const campaignSummarySelect = {
   name: true,
   scope: true,
   quantity: true,
+  eligibilityType: true,
   targetPlanId: true,
   targetPlan: { select: { name: true } },
   targetShopId: true,
@@ -177,6 +184,11 @@ export async function getPromotionCampaignById(
     select: {
       ...campaignSummarySelect,
       translations: { orderBy: { locale: "asc" as const } },
+      translationRuns: {
+        orderBy: [{ requestedAt: "desc" }, { id: "desc" }],
+        take: 1,
+        select: { status: true },
+      },
     },
   });
   if (!campaign) return null;
@@ -197,6 +209,7 @@ export async function getPromotionCampaignById(
     requiresNewExpiry: campaign.expiresAt <= now,
     englishMerchantTitle: english?.merchantTitle ?? "",
     englishMerchantDescription: english?.merchantDescription ?? null,
+    translationRunStatus: campaign.translationRuns[0]?.status ?? null,
     translations: campaign.translations,
   };
 }
@@ -207,7 +220,7 @@ export async function getPromotionTargets() {
     prisma.billingPlan.findMany({
       where: { active: true },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, shopifyPlanHandle: true },
+      select: { id: true, name: true, shopifyPlanHandle: true, kind: true },
     }),
     prisma.shop.findMany({
       orderBy: { domain: "asc" },

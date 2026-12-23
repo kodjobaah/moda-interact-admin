@@ -120,7 +120,7 @@ function parseOptionalPlanId(value: unknown): string | null {
   return value.trim();
 }
 
-async function resolveAutomaticModel(
+export async function resolveAutomaticTranslationModel(
   transaction: TranslationDb,
   environment: CommerceEnvironment,
 ) {
@@ -401,7 +401,10 @@ export async function requestMerchantPricingTranslationInTransaction(
     now?: Date;
   },
 ) {
-  const model = await resolveAutomaticModel(transaction, input.environment);
+  const model = await resolveAutomaticTranslationModel(
+    transaction,
+    input.environment,
+  );
   const existing = await existingTranslationState(
     transaction,
     input.merchantPricingPlanId,
