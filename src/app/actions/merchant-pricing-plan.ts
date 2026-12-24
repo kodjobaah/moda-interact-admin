@@ -5,7 +5,6 @@ import {
   MerchantPricingBillingPeriod,
   MerchantPricingPlanKind,
   MerchantPricingPlanPublicationStatus,
-  MerchantPricingUsagePricingMode,
   Prisma,
 } from "@prisma/client";
 import { CommercePricingPlanModelAssignmentSchema } from "@modainteract/moda-interact-shared/commerce/model";
@@ -25,7 +24,6 @@ import { resolveAdminCommerceEnvironment } from "@/lib/admin/commerce-environmen
 import {
   MerchantPricingPayloadError,
   parseMerchantPricingBuilderPayload,
-  type MerchantPricingBuilderEvent,
   type MerchantPricingBuilderPayload,
   projectMerchantPricingCatalogueOrder,
 } from "@/lib/admin/merchant/pricing-builder-payload";
@@ -49,6 +47,10 @@ import {
   validateMerchantKnowledgeConfiguration,
 } from "@/lib/admin/merchant-knowledge-plan-policy";
 import { persistMerchantPricingPlanFeatures } from "@/lib/admin/merchant/merchant-pricing-plan-feature-persistence";
+import {
+  merchantPricingUsageEventData,
+  persistMerchantPricingUsageEvents,
+} from "@/lib/admin/merchant/merchant-pricing-usage-event-persistence";
 import { ensureMerchantPricingTranslationRunForDraftSave } from "@/lib/admin/merchant/merchant-pricing-translation-runs";
 
 const merchantPricingInclude = {
@@ -338,35 +340,6 @@ async function auditEconomicsOverrideChange(
   });
 }
 
-function eventData(
-  event: MerchantPricingBuilderEvent,
-  position: number,
-  currency: string,
-) {
-  return {
-    eventHandle: event.eventHandle,
-    adminLabel: event.adminLabel,
-    creditsGrantedPerUnit: event.creditsGrantedPerUnit,
-    position,
-    pricingMode: event.pricingMode as MerchantPricingUsagePricingMode,
-    currency,
-    fixedUnitAmountMinor:
-      event.pricingMode === "FIXED" ? event.fixedUnitAmountMinor : null,
-    maximumUnitsPerBillingPeriod: event.maximumUnitsPerBillingPeriod,
-    tiers:
-      event.pricingMode === "FIXED"
-        ? undefined
-        : {
-            create: (event.tiers ?? []).map((tier, tierPosition) => ({
-              upTo: tier.upTo,
-              amountPerUnitMinor: tier.amountPerUnitMinor ?? 0,
-              flatAmountMinor: tier.flatAmountMinor ?? 0,
-              position: tierPosition,
-            })),
-          },
-  };
-}
-
 function candidateFromPayload(
   payload: MerchantPricingBuilderPayload,
   id: string,
@@ -434,49 +407,6 @@ function translatableContentChanged(
       old.title.trim() !== highlight.title.trim() ||
       old.description.trim() !== highlight.description.trim()
     );
-  });
-}
-
-function usageEventsChanged(
-  existing: MerchantPricingPlanWithChildren,
-  payload: MerchantPricingBuilderPayload,
-): boolean {
-  if (existing.usageEvents.length !== payload.usageEvents.length) return true;
-
-  return payload.usageEvents.some((event, eventPosition) => {
-    const previous = existing.usageEvents[eventPosition];
-    if (!previous) return true;
-
-    if (
-      previous.eventHandle !== event.eventHandle ||
-      previous.adminLabel !== event.adminLabel ||
-      previous.creditsGrantedPerUnit !== event.creditsGrantedPerUnit ||
-      previous.maximumUnitsPerBillingPeriod !==
-        event.maximumUnitsPerBillingPeriod ||
-      previous.pricingMode !== event.pricingMode ||
-      previous.currency !== payload.currency
-    ) {
-      return true;
-    }
-
-    if (event.pricingMode === "FIXED") {
-      return (
-        (previous.fixedUnitAmountMinor ?? 0) !==
-        (event.fixedUnitAmountMinor ?? 0)
-      );
-    }
-
-    if (previous.tiers.length !== (event.tiers ?? []).length) return true;
-
-    return (event.tiers ?? []).some((tier, tierPosition) => {
-      const previousTier = previous.tiers[tierPosition];
-      return (
-        !previousTier ||
-        previousTier.upTo !== tier.upTo ||
-        previousTier.amountPerUnitMinor !== (tier.amountPerUnitMinor ?? 0) ||
-        previousTier.flatAmountMinor !== (tier.flatAmountMinor ?? 0)
-      );
-    });
   });
 }
 
@@ -935,7 +865,6 @@ export async function mutateMerchantPricingPlanAction(
     !isCreate &&
     !contentChanged &&
     merchantPricingHighlightOrderChanged(existing, payload);
-  const rewriteUsageEvents = isCreate || usageEventsChanged(existing, payload);
 
   const policy = await prisma.platformBillingPolicy.findUnique({
     where: { id: "default" },
@@ -1171,7 +1100,11 @@ export async function mutateMerchantPricingPlanAction(
             },
             usageEvents: {
               create: payload.usageEvents.map((event, eventPosition) =>
-                eventData(event, eventPosition, payload.currency),
+                merchantPricingUsageEventData(
+                  event,
+                  eventPosition,
+                  payload.currency,
+                ),
               ),
             },
           },
@@ -1286,18 +1219,14 @@ export async function mutateMerchantPricingPlanAction(
                 },
               }
             : {}),
-          ...(rewriteUsageEvents
-            ? {
-                usageEvents: {
-                  deleteMany: {},
-                  create: payload.usageEvents.map((event, eventPosition) =>
-                    eventData(event, eventPosition, payload.currency),
-                  ),
-                },
-              }
-            : {}),
         },
       });
+      await persistMerchantPricingUsageEvents(
+        transaction,
+        existing,
+        payload.usageEvents,
+        payload.currency,
+      );
       if (reorderHighlights) {
         await reorderMerchantPricingHighlights(
           transaction,
