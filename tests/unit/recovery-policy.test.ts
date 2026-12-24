@@ -8,7 +8,7 @@ import {
 const merchant = {
   recoveryDelayMinutes: 30,
   recoveryOfferMode: "NONE" as const,
-  fixedShopifyDiscountId: null,
+  fixedDiscountId: null,
   followUpEnabled: false,
   followUpDelayMinutes: null,
 };
@@ -17,7 +17,7 @@ test("effective policy uses an active complete override", () => {
   const override = parseRecoveryPolicySnapshot({
     recoveryDelayMinutes: 90,
     recoveryOfferMode: "AI_BEST_APPLICABLE",
-    fixedShopifyDiscountId: null,
+    fixedDiscountId: null,
     followUpEnabled: true,
     followUpDelayMinutes: 120,
   });
@@ -31,7 +31,7 @@ test("expired override restores merchant policy without deleting history", () =>
   const override = parseRecoveryPolicySnapshot({
     recoveryDelayMinutes: 90,
     recoveryOfferMode: "AI_BEST_APPLICABLE",
-    fixedShopifyDiscountId: null,
+    fixedDiscountId: null,
     followUpEnabled: false,
     followUpDelayMinutes: null,
   });

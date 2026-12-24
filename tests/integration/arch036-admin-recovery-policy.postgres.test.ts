@@ -99,7 +99,7 @@ async function createDiscount(
 const fixedPolicy = (discountId: string): RecoveryPolicySnapshot => ({
   recoveryDelayMinutes: 45,
   recoveryOfferMode: "FIXED",
-  fixedShopifyDiscountId: discountId,
+  fixedDiscountId: discountId,
   followUpEnabled: false,
   followUpDelayMinutes: null,
 });
@@ -227,7 +227,7 @@ test("Shopify fixed override persists with a real same-Shop FK and audit despite
   const audit = await database.shopRecoveryPolicyOverrideAuditEvent.findMany({
     where: { shopId },
   });
-  assert.equal(override.fixedShopifyDiscountId, discount.id);
+  assert.equal(override.fixedDiscountId, discount.id);
   assert.equal(override.updatedByPlatformAdminId, admin.id);
   assert.equal(audit.length, 1);
   assert.equal(audit[0]?.platformAdminId, admin.id);

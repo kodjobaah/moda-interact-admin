@@ -3,7 +3,10 @@ import {
   type EffectiveRecoveryPolicy,
 } from "@modainteract/moda-interact-shared/recovery-policy";
 
-export type RecoveryPolicySnapshot = Omit<EffectiveRecoveryPolicy, "source">;
+export type RecoveryPolicySnapshot = Omit<
+  EffectiveRecoveryPolicy,
+  "source" | "fixedShopifyDiscountId"
+> & { fixedDiscountId: string | null };
 export type RecoveryPolicyAuditSnapshot = RecoveryPolicySnapshot & {
   expiresAt: string | null;
 };
@@ -11,10 +14,19 @@ export type RecoveryPolicyAuditSnapshot = RecoveryPolicySnapshot & {
 export function parseRecoveryPolicySnapshot(
   value: RecoveryPolicySnapshot,
 ): RecoveryPolicySnapshot {
-  return EffectiveRecoveryPolicySchema.parse({
-    ...value,
+  const { fixedDiscountId, ...settings } = value;
+  const validated = EffectiveRecoveryPolicySchema.parse({
+    ...settings,
+    fixedShopifyDiscountId: fixedDiscountId,
     source: "ADMIN_OVERRIDE",
   });
+  return {
+    recoveryDelayMinutes: validated.recoveryDelayMinutes,
+    recoveryOfferMode: validated.recoveryOfferMode,
+    fixedDiscountId: validated.fixedShopifyDiscountId,
+    followUpEnabled: validated.followUpEnabled,
+    followUpDelayMinutes: validated.followUpDelayMinutes,
+  };
 }
 
 export function effectiveRecoveryPolicy(
@@ -22,12 +34,10 @@ export function effectiveRecoveryPolicy(
   override: RecoveryPolicySnapshot | null,
   overrideExpiresAt: Date | null,
   now = new Date(),
-): EffectiveRecoveryPolicy {
-  const active = override && (!overrideExpiresAt || overrideExpiresAt > now);
-  return EffectiveRecoveryPolicySchema.parse({
-    ...(active ? override : merchant),
-    source: active ? "ADMIN_OVERRIDE" : "MERCHANT",
-  });
+): RecoveryPolicySnapshot & { source: EffectiveRecoveryPolicy["source"] } {
+  if (override && (!overrideExpiresAt || overrideExpiresAt > now))
+    return { ...parseRecoveryPolicySnapshot(override), source: "ADMIN_OVERRIDE" };
+  return { ...merchant, source: "MERCHANT" };
 }
 
 export function policySnapshot(
@@ -37,7 +47,7 @@ export function policySnapshot(
   return {
     recoveryDelayMinutes: value.recoveryDelayMinutes,
     recoveryOfferMode: value.recoveryOfferMode,
-    fixedShopifyDiscountId: value.fixedShopifyDiscountId,
+    fixedDiscountId: value.fixedDiscountId,
     followUpEnabled: value.followUpEnabled,
     followUpDelayMinutes: value.followUpDelayMinutes,
     expiresAt: expiresAt?.toISOString() ?? null,

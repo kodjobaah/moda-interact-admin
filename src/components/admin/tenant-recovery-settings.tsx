@@ -41,7 +41,7 @@ function PolicyColumn({
           <Metric label="Offer" value={policy.recoveryOfferMode} />
           <Metric
             label="Fixed discount"
-            value={policy.fixedShopifyDiscountId ?? "None"}
+            value={policy.fixedDiscountId ?? "None"}
           />
           <Metric
             label="Follow-up"
@@ -356,8 +356,8 @@ export function TenantRecoverySettings({
               Fixed {providerName} discount
               <select
                 className="mt-1 w-full rounded-md border border-gray-300 p-2"
-                name="fixedShopifyDiscountId"
-                defaultValue={policy.effective.fixedShopifyDiscountId ?? ""}
+                name="fixedDiscountId"
+                defaultValue={policy.effective.fixedDiscountId ?? ""}
               >
                 <option value="">None</option>
                 {policy.catalogue.discounts
