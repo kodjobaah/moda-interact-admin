@@ -4,6 +4,7 @@ import type {
 } from "@modainteract/moda-interact-shared/merchant-knowledge";
 
 export type MerchantPricingBuilderEvent = {
+  existingEventId?: string;
   adminLabel: string;
   eventHandle: string;
   creditsGrantedPerUnit: number;
@@ -503,6 +504,15 @@ export function parseMerchantPricingBuilderPayload(
         });
         return;
       }
+      const existingEventId =
+        rawEvent.existingEventId === undefined
+          ? undefined
+          : requiredString(
+              rawEvent.existingEventId,
+              `$.usageEvents[${index}].existingEventId`,
+              128,
+              issues,
+            );
       const adminLabel = requiredString(
         rawEvent.adminLabel,
         `$.usageEvents[${index}].adminLabel`,
@@ -565,6 +575,7 @@ export function parseMerchantPricingBuilderPayload(
             message: "zero-cost fixed events require a finite maximum",
           });
         usageEvents.push({
+          ...(existingEventId ? { existingEventId } : {}),
           adminLabel,
           eventHandle,
           creditsGrantedPerUnit,
@@ -652,6 +663,7 @@ export function parseMerchantPricingBuilderPayload(
             message: "zero-cost tiered events require a finite maximum",
           });
         usageEvents.push({
+          ...(existingEventId ? { existingEventId } : {}),
           adminLabel,
           eventHandle,
           creditsGrantedPerUnit,

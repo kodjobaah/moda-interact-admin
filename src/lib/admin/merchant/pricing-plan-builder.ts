@@ -18,6 +18,7 @@ import type { MerchantPricingPlanWithChildren } from "@/lib/admin/merchant/prici
 
 export type BuilderEvent = {
   readonly clientKey: string;
+  readonly existingEventId?: string;
 
   adminLabel: string;
   eventHandle: string;
@@ -247,8 +248,12 @@ export function hasUnboundedZeroCostFixedEvent(event: BuilderEvent): boolean {
 export function serializeBuilderEvent(
   event: BuilderEvent,
 ): MerchantPricingBuilderEvent {
+  const identity = event.existingEventId
+    ? { existingEventId: event.existingEventId }
+    : {};
   if (event.pricingMode === "FIXED") {
     return {
+      ...identity,
       adminLabel: event.adminLabel,
       eventHandle: event.eventHandle,
       creditsGrantedPerUnit: event.creditsGrantedPerUnit,
@@ -259,6 +264,7 @@ export function serializeBuilderEvent(
   }
 
   return {
+    ...identity,
     adminLabel: event.adminLabel,
     eventHandle: event.eventHandle,
     creditsGrantedPerUnit: event.creditsGrantedPerUnit,
@@ -274,6 +280,7 @@ export function initialEvents(
   return (
     plan?.usageEvents.map((event) => ({
       clientKey: event.id,
+      existingEventId: event.id,
       adminLabel: event.adminLabel,
       eventHandle: event.eventHandle,
       creditsGrantedPerUnit: event.creditsGrantedPerUnit,
