@@ -9,7 +9,7 @@ const now = new Date("2026-11-02T12:00:00.000Z");
 const policy: RecoveryPolicySnapshot = {
   recoveryDelayMinutes: 45,
   recoveryOfferMode: "FIXED",
-  fixedShopifyDiscountId: "discount-1",
+  fixedDiscountId: "discount-1",
   followUpEnabled: false,
   followUpDelayMinutes: null,
 };
@@ -32,7 +32,7 @@ function makeFixture(
       shopId: "shop-1",
       recoveryDelayMinutes: 30,
       recoveryOfferMode: "NONE",
-      fixedShopifyDiscountId: null,
+      fixedDiscountId: null,
       followUpEnabled: false,
       followUpDelayMinutes: null,
       expiresAt: null,
@@ -155,10 +155,7 @@ test("FIXED override accepts an unchecked valid Woo coupon and writes an audited
   const fixture = makeFixture();
   await saveTenantRecoveryPolicyOverride(fixture.database, input());
 
-  assert.equal(
-    fixture.committed.override?.fixedShopifyDiscountId,
-    "discount-1",
-  );
+  assert.equal(fixture.committed.override?.fixedDiscountId, "discount-1");
   assert.equal(fixture.committed.override?.updatedByPlatformAdminId, "admin-1");
   assert.equal(fixture.committed.audits.length, 1);
   assert.equal(fixture.committed.audits[0]?.platformAdminId, "admin-1");

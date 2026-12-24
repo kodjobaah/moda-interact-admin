@@ -283,7 +283,6 @@ export async function getTenantDetail(
         select: {
           recoveryDelayMinutes: true,
           recoveryOfferMode: true,
-          fixedShopifyDiscountId: true,
           followUpEnabled: true,
           followUpDelayMinutes: true,
         },
@@ -292,7 +291,7 @@ export async function getTenantDetail(
         select: {
           recoveryDelayMinutes: true,
           recoveryOfferMode: true,
-          fixedShopifyDiscountId: true,
+          fixedDiscountId: true,
           followUpEnabled: true,
           followUpDelayMinutes: true,
           expiresAt: true,
@@ -329,14 +328,23 @@ export async function getTenantDetail(
   if (!row) return null;
   const subscription = row.subscription;
 
-  const billingControls = await getTenantBillingControls(shopId);
+  const [billingControls, firstSelected] = await Promise.all([
+    getTenantBillingControls(shopId),
+    row.settings?.recoveryOfferMode === "FIXED"
+      ? prisma.shopifyDiscount.findFirst({
+          where: { shopId, isAvailable: true },
+          select: { id: true },
+          orderBy: { id: "asc" },
+        })
+      : null,
+  ]);
   if (!billingControls) return null;
 
   const now = new Date();
   const merchant = {
     recoveryDelayMinutes: row.settings?.recoveryDelayMinutes ?? 30,
     recoveryOfferMode: row.settings?.recoveryOfferMode ?? "NONE",
-    fixedShopifyDiscountId: row.settings?.fixedShopifyDiscountId ?? null,
+    fixedDiscountId: firstSelected?.id ?? null,
     followUpEnabled: row.settings?.followUpEnabled ?? false,
     followUpDelayMinutes: row.settings?.followUpDelayMinutes ?? null,
   } as const;
@@ -344,8 +352,7 @@ export async function getTenantDetail(
     ? {
         recoveryDelayMinutes: row.recoveryPolicyOverride.recoveryDelayMinutes,
         recoveryOfferMode: row.recoveryPolicyOverride.recoveryOfferMode,
-        fixedShopifyDiscountId:
-          row.recoveryPolicyOverride.fixedShopifyDiscountId,
+        fixedDiscountId: row.recoveryPolicyOverride.fixedDiscountId,
         followUpEnabled: row.recoveryPolicyOverride.followUpEnabled,
         followUpDelayMinutes: row.recoveryPolicyOverride.followUpDelayMinutes,
       }
@@ -383,7 +390,7 @@ export async function getTenantDetail(
       effective: {
         recoveryDelayMinutes: effective.recoveryDelayMinutes,
         recoveryOfferMode: effective.recoveryOfferMode,
-        fixedShopifyDiscountId: effective.fixedShopifyDiscountId,
+        fixedDiscountId: effective.fixedDiscountId,
         followUpEnabled: effective.followUpEnabled,
         followUpDelayMinutes: effective.followUpDelayMinutes,
         source: effective.source,

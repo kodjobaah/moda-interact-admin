@@ -49,7 +49,7 @@ test("tenant recovery overrides are SUPER_ADMIN-only, complete, and audited", ()
   assert.match(overrideService, /updatedByPlatformAdminId/);
   assert.match(
     overrideService,
-    /id: input\.policy\.fixedShopifyDiscountId,[\s\S]*?shopId: input\.shopId/,
+    /id: input\.policy\.fixedDiscountId,[\s\S]*?shopId: input\.shopId/,
   );
   assert.match(
     overrideService,

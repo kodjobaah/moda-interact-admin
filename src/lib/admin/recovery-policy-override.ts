@@ -40,7 +40,7 @@ export async function saveTenantRecoveryPolicyOverride(
       if (!shop) throw new Error("Tenant not found.");
 
       if (input.policy.recoveryOfferMode === "FIXED") {
-        if (!input.policy.fixedShopifyDiscountId) {
+        if (!input.policy.fixedDiscountId) {
           throw new Error("A fixed discount is required.");
         }
         const catalogue = await transaction.shopifyDiscountCatalogue.findUnique(
@@ -54,7 +54,7 @@ export async function saveTenantRecoveryPolicyOverride(
         }
         const discount = await transaction.shopifyDiscount.findFirst({
           where: {
-            id: input.policy.fixedShopifyDiscountId,
+            id: input.policy.fixedDiscountId,
             shopId: input.shopId,
           },
           select: {

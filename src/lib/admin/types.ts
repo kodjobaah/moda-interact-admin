@@ -286,7 +286,7 @@ export type TenantDetail = TenantListItem & {
 export type RecoveryPolicyValues = {
   recoveryDelayMinutes: number;
   recoveryOfferMode: "NONE" | "FIXED" | "AI_BEST_APPLICABLE";
-  fixedShopifyDiscountId: string | null;
+  fixedDiscountId: string | null;
   followUpEnabled: boolean;
   followUpDelayMinutes: number | null;
 };

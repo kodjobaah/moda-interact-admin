@@ -115,14 +115,14 @@ function parsePolicySnapshot(formData: FormData): RecoveryPolicySnapshot {
   }
   const recoveryDelayMinutes = Number(rawDelay);
   const recoveryOfferMode = formData.get("recoveryOfferMode");
-  const fixedShopifyDiscountId = formData.get("fixedShopifyDiscountId");
+  const fixedDiscountId = formData.get("fixedDiscountId");
   const followUpDelayMinutes = formData.get("followUpDelayMinutes");
   const snapshot = {
     recoveryDelayMinutes,
     recoveryOfferMode,
-    fixedShopifyDiscountId:
-      typeof fixedShopifyDiscountId === "string" && fixedShopifyDiscountId
-        ? fixedShopifyDiscountId
+    fixedDiscountId:
+      typeof fixedDiscountId === "string" && fixedDiscountId
+        ? fixedDiscountId
         : null,
     followUpEnabled: parseBoolean(
       formData.getAll("followUpEnabled"),
