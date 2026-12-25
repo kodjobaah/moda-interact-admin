@@ -14,6 +14,11 @@ import {
   MERCHANT_KNOWLEDGE_QUEUE_NAME,
 } from "@modainteract/moda-interact-shared/merchant-knowledge";
 import { SHOPIFY_WEBHOOK_QUEUE_CONTRACTS } from "@modainteract/moda-interact-shared/shopify";
+import {
+  readWooCheckoutObservation,
+  type WooCheckoutObservation,
+  type WooCheckoutReference,
+} from "./woo-checkout-observation.ts";
 
 const QUEUE_OPERATION_TIMEOUT_MS = 2_500;
 
@@ -28,6 +33,7 @@ const RESUME_CAPACITY_BLOCKED_RECOVERIES_JOB =
 const RECOVERY_OUTREACH_FOLLOW_UP_QUEUE = "recovery-outreach-follow-up";
 const RECOVERY_OUTREACH_FOLLOW_UP_JOB = "recovery-outreach-follow-up";
 const WOO_CHECKOUT_CAPTURE_QUEUE = "woo-checkout-capture-v1";
+const WOO_CHECKOUT_CAPTURE_JOB = "checkout-updated";
 const WOO_ORDER_CAPTURE_QUEUE = "woo-order-capture-v1";
 const WOO_COUPON_SYNC_QUEUE = "woo-coupon-sync";
 const WOO_INITIAL_DISPATCH_JOB = "woo-recovery-initial-v1";
@@ -126,6 +132,7 @@ export type QueueJobDetail = {
   failedReason: string;
   stacktrace: string[];
   data: unknown;
+  wooCheckoutObservation?: WooCheckoutObservation;
 };
 
 export type QueueJobStatus =
@@ -264,6 +271,7 @@ type QueueJob = {
 
 type RedisReader = {
   waitUntilReady: () => Promise<unknown>;
+  get?: (key: string) => Promise<string | null>;
   xrevrange: (
     key: string,
     end: string,
@@ -325,7 +333,10 @@ const queueDefinitions: QueueMonitorDefinition[] = [
       ...EXTRA_COMMUNICATION_JOB_NAMES,
     ],
   },
-  { queueName: WOO_CHECKOUT_CAPTURE_QUEUE, jobNames: ["checkout-updated"] },
+  {
+    queueName: WOO_CHECKOUT_CAPTURE_QUEUE,
+    jobNames: [WOO_CHECKOUT_CAPTURE_JOB],
+  },
   { queueName: WOO_ORDER_CAPTURE_QUEUE, jobNames: ["order-lifecycle"] },
   { queueName: WOO_COUPON_SYNC_QUEUE, jobNames: ["sync-woo-coupons"] },
   {
@@ -454,6 +465,7 @@ function createRedis(redisUrl: string): RedisReader {
         redis.once("error", onError);
       });
     },
+    get: (key) => redis.get(key),
     xrevrange: (...args) => redis.xrevrange(...args),
   };
 }
@@ -713,6 +725,36 @@ function classifyQueueJob(
     shopDomain: null,
     attribution: isWhatsAppQueue(queueName) ? "unresolved" : "orphan",
   };
+}
+
+function wooCheckoutReference(
+  queueName: string,
+  job: QueueJob,
+): WooCheckoutReference | null {
+  const data = job.data;
+  if (!isRecord(data)) return null;
+  let checkoutKey: unknown;
+  if (
+    queueName === WOO_CHECKOUT_CAPTURE_QUEUE &&
+    job.name === WOO_CHECKOUT_CAPTURE_JOB
+  ) {
+    checkoutKey = data.checkoutKey;
+  } else if (
+    queueName === PENDING_RECOVERY_CANDIDATE_QUEUE &&
+    job.name === EVALUATE_PENDING_RECOVERY_JOB &&
+    data.source === "woocommerce"
+  ) {
+    checkoutKey = data.checkoutToken;
+  }
+  const shopId = extractQueueJobShopId(queueName, job.name, data);
+  if (
+    !shopId ||
+    typeof checkoutKey !== "string" ||
+    !/^[A-Za-z0-9][A-Za-z0-9._:~-]{0,127}$/.test(checkoutKey)
+  ) {
+    return null;
+  }
+  return { shopId, checkoutKey };
 }
 
 function parseFailedJobSort(value: string | undefined): FailedJobSort {
@@ -1066,7 +1108,7 @@ export async function readQueueJobDetail(
   if (!redisUrl) throw new QueueMonitorUnavailableError();
 
   try {
-    const { queues } = getQueueReaders(redisUrl, options);
+    const { queues, redis } = getQueueReaders(redisUrl, options);
     const queue = queues.get(definition.queueName);
     if (!queue) throw new QueueMonitorUnavailableError();
     await withTimeout(queue.waitUntilReady());
@@ -1080,6 +1122,14 @@ export async function readQueueJobDetail(
       job.name,
       job.data,
     );
+    const checkout = wooCheckoutReference(definition.queueName, job);
+    const wooCheckoutObservation = checkout
+      ? await readWooCheckoutObservation(checkout, async (key) => {
+          await withTimeout(redis.waitUntilReady());
+          if (!redis.get) throw new QueueMonitorUnavailableError();
+          return withTimeout(redis.get(key));
+        })
+      : undefined;
     return {
       id: job.id ?? jobId,
       queueName: definition.queueName,
@@ -1093,6 +1143,7 @@ export async function readQueueJobDetail(
       failedReason: status === "failed" ? (job.failedReason ?? "") : "",
       stacktrace: Array.isArray(job.stacktrace) ? [...job.stacktrace] : [],
       data: job.data ?? null,
+      ...(wooCheckoutObservation ? { wooCheckoutObservation } : {}),
     };
   } catch (error) {
     if (

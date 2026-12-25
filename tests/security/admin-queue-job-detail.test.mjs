@@ -255,3 +255,98 @@ test("reads completed and prioritized details only in their current states", asy
     assert.equal(detail.id, job.id);
   }
 });
+
+test("Woo checkout capture and recovery candidates read the observation for the same shop and checkout", async () => {
+  const { readQueueJobDetail } = await importQueueMonitor();
+  const observedAt = "2026-12-25T14:10:33.808Z";
+  const expectedKey =
+    "woocommerce:checkout-consent:{ec80724fa5eac3f953ebfc7bb4ac04d8d5406a4bd3aac6a2c2832efc7ac465c7}";
+  const cases = [
+    [
+      "woo-checkout-capture-v1",
+      "checkout-updated",
+      "completed",
+      { checkoutKey: "woo-retest" },
+      true,
+    ],
+    [
+      "pending-recovery-candidates",
+      "evaluate-pending-recovery",
+      "delayed",
+      { source: "woocommerce", checkoutToken: "woo-retest" },
+      false,
+    ],
+  ];
+
+  for (const [queueName, name, status, payload, checked] of cases) {
+    const reads = [];
+    const detail = await readQueueJobDetail({
+      redisUrl: `redis://${queueName}-checkbox.test.invalid`,
+      queueName,
+      status,
+      jobId: "woo-job",
+      queueFactory: queueFactory(
+        {
+          id: "woo-job",
+          name,
+          attemptsMade: 0,
+          data: { shopId: "shop-one", ...payload },
+        },
+        status,
+      ),
+      redisFactory: () => ({
+        waitUntilReady: async () => undefined,
+        get: async (key) => {
+          reads.push(key);
+          return JSON.stringify({
+            checked,
+            occurredAt: observedAt,
+            requestId: "moda-123",
+          });
+        },
+      }),
+    });
+    assert.deepEqual(reads, [expectedKey]);
+    assert.equal(detail.shop, "shop-one");
+    assert.deepEqual(detail.wooCheckoutObservation, {
+      shopId: "shop-one",
+      checkoutKey: "woo-retest",
+      status: "recorded",
+      checked,
+      observedAt,
+    });
+  }
+});
+
+test("distinguishes a missing or unreadable observation from an unchecked box", async () => {
+  const { readQueueJobDetail } = await importQueueMonitor();
+  for (const [status, raw] of [
+    ["missing", null],
+    ["unavailable", "{not valid JSON"],
+  ]) {
+    const detail = await readQueueJobDetail({
+      redisUrl: `redis://${status}-checkbox.test.invalid`,
+      queueName: "woo-checkout-capture-v1",
+      status: "completed",
+      jobId: "woo-job",
+      queueFactory: queueFactory(
+        {
+          id: "woo-job",
+          name: "checkout-updated",
+          attemptsMade: 0,
+          data: { shopId: "shop-one", checkoutKey: "woo-retest" },
+        },
+        "completed",
+      ),
+      redisFactory: () => ({
+        waitUntilReady: async () => undefined,
+        get: async () => raw,
+      }),
+    });
+    assert.deepEqual(detail.wooCheckoutObservation, {
+      shopId: "shop-one",
+      checkoutKey: "woo-retest",
+      status,
+    });
+  }
+});
