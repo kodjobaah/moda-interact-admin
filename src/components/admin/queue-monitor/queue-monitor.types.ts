@@ -1,3 +1,5 @@
+import type { WooCheckoutObservation } from "@/lib/admin/woo-checkout-observation";
+
 export type QueueJobStatus =
   "failed" | "active" | "waiting" | "delayed" | "completed" | "prioritized";
 export type QueueJobShop = "*" | "__orphan__" | "__unresolved__" | string;
@@ -66,4 +68,5 @@ export type QueueJobDetail = {
   failedReason: string;
   stacktrace: string[];
   data: unknown;
+  wooCheckoutObservation?: WooCheckoutObservation;
 };

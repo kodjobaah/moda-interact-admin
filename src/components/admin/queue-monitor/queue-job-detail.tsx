@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { adminI18n, adminStatusLabel } from "@/i18n";
+import type { WooCheckoutObservation } from "@/lib/admin/woo-checkout-observation";
 
 import { formatQueueJobShop } from "./queue-job-shop";
 import { RemoveQueueJob } from "./remove-queue-job";
@@ -28,6 +29,61 @@ function formatJobData(data: unknown) {
   } catch {
     return adminI18n.t("format.payloadError");
   }
+}
+
+function CheckoutCheckbox({
+  observation,
+}: {
+  observation: WooCheckoutObservation;
+}) {
+  const value =
+    observation.status === "recorded"
+      ? adminI18n.t(
+          observation.checked
+            ? "queue.checkoutCheckboxChecked"
+            : "queue.checkoutCheckboxUnchecked",
+        )
+      : adminI18n.t(
+          observation.status === "missing"
+            ? "empty.notRecorded"
+            : "empty.unavailable",
+        );
+  const fields = [
+    [adminI18n.t("queue.checkoutCheckboxState"), value],
+    [adminI18n.t("queue.checkoutShopId"), observation.shopId],
+    [adminI18n.t("queue.checkoutKey"), observation.checkoutKey],
+  ];
+  if (observation.status === "recorded") {
+    fields.push([
+      adminI18n.t("queue.checkoutCheckboxObservedAt"),
+      formatDateTime(observation.observedAt),
+    ]);
+  }
+  return (
+    <section
+      className="mt-5 border-t border-gray-200 pt-5"
+      aria-labelledby="queue-checkout-checkbox-title"
+    >
+      <h5
+        id="queue-checkout-checkbox-title"
+        className="text-sm font-semibold text-gray-900"
+      >
+        {adminI18n.t("queue.checkoutCheckboxTitle")}
+      </h5>
+      <dl className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {fields.map(([label, fieldValue]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+              {label}
+            </dt>
+            <dd className="mt-1 break-words text-sm text-gray-900">
+              {fieldValue}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 }
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -158,6 +214,10 @@ export function QueueJobDetail({
               </div>
             ))}
           </dl>
+
+          {jobDetail.wooCheckoutObservation ? (
+            <CheckoutCheckbox observation={jobDetail.wooCheckoutObservation} />
+          ) : null}
 
           {jobDetail.status === "failed" ? (
             <div className="mt-5 border-t border-gray-200 pt-5">

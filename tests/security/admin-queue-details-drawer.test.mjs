@@ -123,7 +123,7 @@ test("queue names switch diagnostics without resetting an open drawer", async ()
   assert.match(detailInvalidatedTransition[1], /jobDetail: null/);
   assert.match(
     detailInvalidatedTransition[1],
-    /action\.reason === "queue-selection" \|\| action\.reason === "jobs-replaced"/,
+    /action\.reason\s*===\s*"queue-selection"\s*\|\|\s*action\.reason\s*===\s*"jobs-replaced"/,
   );
   assert.match(
     detailInvalidatedTransition[1],
@@ -263,16 +263,16 @@ test("queue jobs distinguish internal shop IDs from orphan jobs", async () => {
 
   assert.match(
     source,
-    /QueueJobAttribution = "known" \| "identified" \| "unresolved" \| "orphan"/,
+    /QueueJobAttribution\s*=\s*(?:\|\s*)?"known"\s*\|\s*"identified"\s*\|\s*"unresolved"\s*\|\s*"orphan"\s*;/,
   );
   assert.match(source, /queue\.shopIdLabel/);
   assert.match(
     source,
-    /formatQueueJobShop\(job\.shop, job\.attribution, job\.shopDomain\)/,
+    /formatQueueJobShop\(\s*job\.shop,\s*job\.attribution,\s*job\.shopDomain\s*,?\s*\)/,
   );
   assert.match(
     source,
-    /formatQueueJobShop\(jobDetail\.shop, jobDetail\.attribution, jobDetail\.shopDomain\)/,
+    /formatQueueJobShop\(\s*jobDetail\.shop,\s*jobDetail\.attribution,\s*jobDetail\.shopDomain\s*,?\s*\)/,
   );
 });
 
