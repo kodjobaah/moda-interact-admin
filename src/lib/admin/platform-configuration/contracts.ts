@@ -138,9 +138,9 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
   Object.freeze([
     {
       key: RECOVERY_WHATSAPP_DELIVERY_KEY,
-      title: "Real WhatsApp recovery delivery",
+      title: "WhatsApp recovery",
       description:
-        "Allow recovery workers to send real WhatsApp reminders and replies. Commerce Studio previews use the fake WhatsApp transport.",
+        "Control real delivery and Meta template management for this environment. Commerce Studio previews use the fake WhatsApp transport.",
       kind: "policy",
       requiredRole: "SUPER_ADMIN",
       canReset: false,
@@ -150,7 +150,14 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           kind: "boolean",
           label: "Enable real delivery",
           control: "switch",
-          description: "Turn off to pause outgoing recovery messages.",
+          description: "Allow recovery workers to send real WhatsApp reminders and replies.",
+        },
+        {
+          name: "manageTemplates",
+          kind: "boolean",
+          label: "Enable Meta template management",
+          control: "switch",
+          description: "Allow workers to submit templates and refresh approval statuses through Meta.",
         },
       ],
     },
