@@ -41,6 +41,7 @@ test("production allowlist has canonical policy groups including preview storage
     [...registry.keys()],
     [
       "recovery.whatsappDelivery",
+      "commerce.recoveryReply",
       "commerce.recoveryExecution",
       "woo.couponSync",
       "woocommerce.billingProvider",
@@ -61,7 +62,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    82,
+    85,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -80,10 +81,10 @@ test("production allowlist has canonical policy groups including preview storage
   assert.equal(registry.has("fixture.sample"), false);
 });
 
-test("real WhatsApp recovery delivery defaults off in Test and reads a saved override", async () => {
+test("WhatsApp recovery defaults off in Test and saves independent controls", async () => {
   const key = "recovery.whatsappDelivery";
   let row: {
-    value: { enabled: boolean };
+    value: { enabled: boolean; manageTemplates?: boolean };
     version: number;
     updatedAt: Date;
     updatedBy: string;
@@ -93,11 +94,13 @@ test("real WhatsApp recovery delivery defaults off in Test and reads a saved ove
   } as never;
   assert.deepEqual((await readConfiguration(db, "test", key, registry)).value, {
     enabled: false,
+    manageTemplates: false,
   });
   assert.deepEqual(
     (await readConfiguration(db, "production", key, registry)).value,
     {
       enabled: true,
+      manageTemplates: true,
     },
   );
 
@@ -108,7 +111,16 @@ test("real WhatsApp recovery delivery defaults off in Test and reads a saved ove
     updatedBy: "admin",
   };
   const saved = await readConfiguration(db, "test", key, registry);
-  assert.deepEqual(saved.value, { enabled: true });
+  assert.deepEqual(saved.value, { enabled: true, manageTemplates: false });
+  row = {
+    ...row,
+    value: { enabled: false, manageTemplates: true },
+    version: 2,
+  };
+  assert.deepEqual((await readConfiguration(db, "test", key, registry)).value, {
+    enabled: false,
+    manageTemplates: true,
+  });
   assert.equal(saved.version, 1);
 });
 
