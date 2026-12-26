@@ -55,7 +55,10 @@ export async function readConfiguration(
       key,
       value:
         key === RECOVERY_WHATSAPP_DELIVERY_KEY
-          ? { enabled: environment !== "test" }
+          ? {
+              enabled: environment !== "test",
+              manageTemplates: environment !== "test",
+            }
           : contract.defaultsOnRead
             ? { ...contract.defaults }
             : null,
@@ -75,7 +78,9 @@ export async function readConfiguration(
             initialOutreachMaxToolCalls:
               contract.defaults?.initialOutreachMaxToolCalls,
           }
-        : {};
+        : key === RECOVERY_WHATSAPP_DELIVERY_KEY
+          ? { manageTemplates: environment !== "test" }
+          : {};
   const policyValue =
     storedValue &&
     typeof storedValue === "object" &&
