@@ -10,7 +10,13 @@ export type FieldContract =
       unit?: string;
       section?: string;
     }
-  | { name: string; kind: "boolean"; label: string; description: string }
+  | {
+      name: string;
+      kind: "boolean";
+      label: string;
+      description: string;
+      control?: "switch";
+    }
   | {
       name: string;
       kind: "string";
@@ -126,8 +132,28 @@ export const APPROVED_PREVIEW_SLOT_MS = 120_000;
 import { ROUTING_AGENT_CONTRACT } from "./routing-agent-contract";
 import { DELIVERY_CONTINUITY_CONTRACT } from "./delivery-continuity-contract";
 
+export const RECOVERY_WHATSAPP_DELIVERY_KEY = "recovery.whatsappDelivery";
+
 export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
   Object.freeze([
+    {
+      key: RECOVERY_WHATSAPP_DELIVERY_KEY,
+      title: "Real WhatsApp recovery delivery",
+      description:
+        "Allow recovery workers to send real WhatsApp reminders and replies. Commerce Studio previews use the fake WhatsApp transport.",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      canReset: false,
+      fields: [
+        {
+          name: "enabled",
+          kind: "boolean",
+          label: "Enable real delivery",
+          control: "switch",
+          description: "Turn off to pause outgoing recovery messages.",
+        },
+      ],
+    },
     {
       key: "commerce.recoveryExecution",
       title: "Recovery execution",

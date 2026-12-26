@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readConfiguration } from "../../src/lib/admin/platform-configuration/repository.ts";
 import {
   PLATFORM_POLICY_CONTRACTS,
   createConfigurationRegistry,
@@ -39,9 +40,11 @@ test("production allowlist has canonical policy groups including preview storage
   assert.deepEqual(
     [...registry.keys()],
     [
+      "recovery.whatsappDelivery",
       "commerce.recoveryExecution",
       "woo.couponSync",
       "woocommerce.billingProvider",
+      "woocommerce.recoveryUrlPolicy",
       "woocommerce.billingEnvironment",
       "speech.transcription",
       "commerce.previewStorage",
@@ -58,7 +61,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    78,
+    82,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -75,6 +78,38 @@ test("production allowlist has canonical policy groups including preview storage
       });
   }
   assert.equal(registry.has("fixture.sample"), false);
+});
+
+test("real WhatsApp recovery delivery defaults off in Test and reads a saved override", async () => {
+  const key = "recovery.whatsappDelivery";
+  let row: {
+    value: { enabled: boolean };
+    version: number;
+    updatedAt: Date;
+    updatedBy: string;
+  } | null = null;
+  const db = {
+    platformConfiguration: { findUnique: async () => row },
+  } as never;
+  assert.deepEqual((await readConfiguration(db, "test", key, registry)).value, {
+    enabled: false,
+  });
+  assert.deepEqual(
+    (await readConfiguration(db, "production", key, registry)).value,
+    {
+      enabled: true,
+    },
+  );
+
+  row = {
+    value: { enabled: true },
+    version: 1,
+    updatedAt: new Date(),
+    updatedBy: "admin",
+  };
+  const saved = await readConfiguration(db, "test", key, registry);
+  assert.deepEqual(saved.value, { enabled: true });
+  assert.equal(saved.version, 1);
 });
 
 test("WooCommerce billing accepts a WireMock endpoint for sandbox only", () => {

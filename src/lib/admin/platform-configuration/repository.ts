@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import type { Registry } from "./contracts";
+import { RECOVERY_WHATSAPP_DELIVERY_KEY, type Registry } from "./contracts";
 import {
   ROUTING_AGENT_KEY,
   validateRoutingAgentPolicy,
@@ -53,7 +53,12 @@ export async function readConfiguration(
   if (!row)
     return {
       key,
-      value: contract.defaultsOnRead ? { ...contract.defaults } : null,
+      value:
+        key === RECOVERY_WHATSAPP_DELIVERY_KEY
+          ? { enabled: environment !== "test" }
+          : contract.defaultsOnRead
+            ? { ...contract.defaults }
+            : null,
       version: 0,
       updatedAt: null,
       updatedBy: null,
