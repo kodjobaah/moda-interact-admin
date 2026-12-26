@@ -138,9 +138,9 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
   Object.freeze([
     {
       key: RECOVERY_WHATSAPP_DELIVERY_KEY,
-      title: "Real WhatsApp recovery delivery",
+      title: "WhatsApp recovery",
       description:
-        "Allow recovery workers to send real WhatsApp reminders and replies. Commerce Studio previews use the fake WhatsApp transport.",
+        "Control real delivery and Meta template management for this environment. Commerce Studio previews use the fake WhatsApp transport.",
       kind: "policy",
       requiredRole: "SUPER_ADMIN",
       canReset: false,
@@ -150,9 +150,37 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           kind: "boolean",
           label: "Enable real delivery",
           control: "switch",
-          description: "Turn off to pause outgoing recovery messages.",
+          description:
+            "Allow recovery workers to send real WhatsApp reminders and replies.",
+        },
+        {
+          name: "manageTemplates",
+          kind: "boolean",
+          label: "Enable Meta template management",
+          control: "switch",
+          description:
+            "Allow workers to submit templates and refresh approval statuses through Meta.",
         },
       ],
+    },
+    {
+      key: "commerce.recoveryReply",
+      title: "Recovery reply execution",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description:
+        "Background uses these limits for each shopper reply. Commerce Studio reads them when Background settings is selected.",
+      canReset: true,
+      defaultsOnRead: true,
+      fields: [
+        integer("modelSteps", "Model steps", 1, 64),
+        {
+          ...integer("remoteCalls", "Tool calls per reply", 1, 64),
+          description:
+            "Total tool calls per reply, including calls reserved for verifying product facts and offers.",
+        },
+      ],
+      defaults: { modelSteps: 12, remoteCalls: 10 },
     },
     {
       key: "commerce.recoveryExecution",
@@ -491,12 +519,14 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       title: "WooCommerce recovery URL policy",
       kind: "policy",
       requiredRole: "SUPER_ADMIN",
-      description: "Control which WooCommerce storefront hostnames can start checkout recovery on this deployment.",
+      description:
+        "Control which WooCommerce storefront hostnames can start checkout recovery on this deployment.",
       canReset: true,
       defaultsOnRead: true,
       defaults: {
         enabled: false,
-        blockedHostSuffixes: "trycloudflare.com, ngrok-free.app, ngrok-free.dev",
+        blockedHostSuffixes:
+          "trycloudflare.com, ngrok-free.app, ngrok-free.dev",
         allowedHosts: "",
       },
       fields: [
@@ -504,13 +534,15 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           name: "enabled",
           kind: "boolean",
           label: "Enable the recovery URL policy",
-          description: "Apply the hostname rules when the API admits a checkout for recovery.",
+          description:
+            "Apply the hostname rules when the API admits a checkout for recovery.",
         },
         {
           name: "blockedHostSuffixes",
           kind: "string",
           label: "Blocked hostname suffixes",
-          description: "Enter comma-separated DNS names, such as trycloudflare.com.",
+          description:
+            "Enter comma-separated DNS names, such as trycloudflare.com.",
           optional: true,
           maxLength: 4096,
         },
@@ -518,7 +550,8 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           name: "allowedHosts",
           kind: "string",
           label: "Exact hostname exceptions",
-          description: "Enter comma-separated storefront hostnames that may use recovery.",
+          description:
+            "Enter comma-separated storefront hostnames that may use recovery.",
           optional: true,
           maxLength: 4096,
         },
@@ -540,20 +573,32 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
             continue;
           }
           const trimmed = value.trim();
-          if (trimmed && trimmed.split(",").some((entry) => {
-            const host = entry.trim().toLowerCase();
-            return host.length > 253 || !host.includes(".") ||
-              !host.split(".").every((label) =>
-                /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+          if (
+            trimmed &&
+            trimmed.split(",").some((entry) => {
+              const host = entry.trim().toLowerCase();
+              return (
+                host.length > 253 ||
+                !host.includes(".") ||
+                !host
+                  .split(".")
+                  .every((label) =>
+                    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+                  )
               );
-          })) {
+            })
+          ) {
             fieldErrors[name] = "Enter comma-separated DNS hostnames.";
             continue;
           }
           lists[name] = trimmed;
         }
         return Object.keys(fieldErrors).length
-          ? { ok: false, fieldErrors, message: "Correct the highlighted fields." }
+          ? {
+              ok: false,
+              fieldErrors,
+              message: "Correct the highlighted fields.",
+            }
           : { ok: true, values: { enabled: values.enabled, ...lists } };
       },
     },
