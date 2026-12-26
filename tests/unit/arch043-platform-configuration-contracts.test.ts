@@ -62,7 +62,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    85,
+    86,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -79,6 +79,36 @@ test("production allowlist has canonical policy groups including preview storage
       });
   }
   assert.equal(registry.has("fixture.sample"), false);
+});
+
+test("recovery reply part limits support existing rows and reject values above the photo-row layout capacity", async () => {
+  const key = "commerce.recoveryReply";
+  const db = {
+    platformConfiguration: {
+      findUnique: async () => ({
+        value: { modelSteps: 12, remoteCalls: 10 },
+        version: 1,
+        updatedAt: new Date(),
+      }),
+    },
+  } as unknown as Parameters<typeof readConfiguration>[0];
+  const snapshot = await readConfiguration(db, "test", key, registry);
+  assert.deepEqual(snapshot.value, {
+    modelSteps: 12,
+    remoteCalls: 10,
+    maxDeliveryParts: 3,
+  });
+  const contract = registry.get(key)!;
+  assert.equal(
+    validateConfiguration(contract, { ...snapshot.value, maxDeliveryParts: 1 })
+      .ok,
+    true,
+  );
+  assert.equal(
+    validateConfiguration(contract, { ...snapshot.value, maxDeliveryParts: 4 })
+      .ok,
+    false,
+  );
 });
 
 test("WhatsApp recovery defaults off in Test and saves independent controls", async () => {

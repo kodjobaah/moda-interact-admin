@@ -131,6 +131,13 @@ export const APPROVED_PREVIEW_SLOT_MS = 120_000;
 
 import { ROUTING_AGENT_CONTRACT } from "./routing-agent-contract";
 import { DELIVERY_CONTINUITY_CONTRACT } from "./delivery-continuity-contract";
+import {
+  DEFAULT_COMMERCE_RUNNER_LIMITS,
+  DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+  MAX_RECOVERY_REPLY_DELIVERY_PARTS,
+  MIN_RECOVERY_REPLY_DELIVERY_PARTS,
+  RECOVERY_REPLY_EXECUTION_KEY,
+} from "@modainteract/moda-interact-shared/commerce";
 
 export const RECOVERY_WHATSAPP_DELIVERY_KEY = "recovery.whatsappDelivery";
 
@@ -164,12 +171,12 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       ],
     },
     {
-      key: "commerce.recoveryReply",
+      key: RECOVERY_REPLY_EXECUTION_KEY,
       title: "Recovery reply execution",
       kind: "policy",
       requiredRole: "SUPER_ADMIN",
       description:
-        "Background uses these limits for each shopper reply. Commerce Studio reads them when Background settings is selected.",
+        "Background uses these limits for shopper replies. Commerce Studio uses the same delivery limit for checkout recovery previews.",
       canReset: true,
       defaultsOnRead: true,
       fields: [
@@ -179,8 +186,21 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           description:
             "Total tool calls per reply, including calls reserved for verifying product facts and offers.",
         },
+        {
+          ...integer(
+            "maxDeliveryParts",
+            "Maximum delivery parts per reply",
+            MIN_RECOVERY_REPLY_DELIVERY_PARTS,
+            MAX_RECOVERY_REPLY_DELIVERY_PARTS,
+          ),
+          description:
+            "For ordered recovery replies, use 1 for text only, 2 for a branding header and answer, or 3 to include the product photo row above the answer.",
+        },
       ],
-      defaults: { modelSteps: 12, remoteCalls: 10 },
+      defaults: {
+        ...DEFAULT_COMMERCE_RUNNER_LIMITS,
+        maxDeliveryParts: DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+      },
     },
     {
       key: "commerce.recoveryExecution",

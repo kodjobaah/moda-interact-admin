@@ -9,6 +9,10 @@ import {
   DELIVERY_CONTINUITY_LEGACY_DEFAULTS,
 } from "./delivery-continuity-contract";
 import { ConfigurationError } from "./errors";
+import {
+  DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+  RECOVERY_REPLY_EXECUTION_KEY,
+} from "@modainteract/moda-interact-shared/commerce";
 
 /** Prisma models are supplied by the accepted ARCH-043-DATABASE-001 database submodule. */
 export type ConfigurationDatabase = Pick<
@@ -80,7 +84,9 @@ export async function readConfiguration(
           }
         : key === RECOVERY_WHATSAPP_DELIVERY_KEY
           ? { manageTemplates: environment !== "test" }
-          : {};
+          : key === RECOVERY_REPLY_EXECUTION_KEY
+            ? { maxDeliveryParts: DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS }
+            : {};
   const policyValue =
     storedValue &&
     typeof storedValue === "object" &&
