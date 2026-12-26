@@ -28,19 +28,30 @@ export default async function PlatformPolicyPage({
   const principal = await requirePlatformAdminPage();
   const rawPage = (await searchParams).commerceHistoryPage ?? "0";
   const page = /^\d{1,4}$/.test(rawPage) ? Math.min(Number(rawPage), 1000) : 0;
-  const [policy, commercePolicy, recoveryExecution, deliveryContinuity] =
-    await Promise.all([
-      getPlatformBillingPolicy(),
-      principal.role === "SUPER_ADMIN"
-        ? getLivePlatformPolicyDashboard(page)
-        : null,
-      principal.role === "SUPER_ADMIN"
-        ? configurationPageData("commerce.recoveryExecution")
-        : null,
-      principal.role === "SUPER_ADMIN"
-        ? configurationPageData("recovery.deliveryContinuity")
-        : null,
-    ]);
+  const [
+    policy,
+    commercePolicy,
+    recoveryExecution,
+    recoveryReply,
+    deliveryContinuity,
+  ] = await Promise.all([
+    getPlatformBillingPolicy(),
+    principal.role === "SUPER_ADMIN"
+      ? getLivePlatformPolicyDashboard(page)
+      : null,
+    principal.role === "SUPER_ADMIN"
+      ? configurationPageData("commerce.recoveryExecution")
+      : null,
+    principal.role === "SUPER_ADMIN"
+      ? configurationPageData("commerce.recoveryReply")
+      : null,
+    principal.role === "SUPER_ADMIN"
+      ? configurationPageData("recovery.deliveryContinuity")
+      : null,
+  ]);
+  const recoveryReplyContract = publicContracts(PLATFORM_POLICY_REGISTRY).find(
+    (contract) => contract.key === "commerce.recoveryReply",
+  );
   const recoveryExecutionContract = publicContracts(
     PLATFORM_POLICY_REGISTRY,
   ).find((contract) => contract.key === "commerce.recoveryExecution");
@@ -108,6 +119,13 @@ export default async function PlatformPolicyPage({
                     secret={false}
                   />
                 </>
+              )}
+              {recoveryReply && recoveryReplyContract && (
+                <ConfigurationEditor
+                  key={`commerce.recoveryReply:${recoveryReply.snapshot.version}`}
+                  contract={recoveryReplyContract}
+                  snapshot={recoveryReply.snapshot}
+                />
               )}
               {commercePolicy && (
                 <LivePlatformPolicyControls
