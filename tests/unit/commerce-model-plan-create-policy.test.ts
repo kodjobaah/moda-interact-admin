@@ -42,12 +42,11 @@ test("an override requires an audit reason", () => {
       Boolean(error.fieldErrors.reason),
   );
 });
-test("invalid deadlines are rejected within the LIVE worker envelope", () => {
+test("invalid deadline values are rejected", () => {
   for (const value of [
     "0",
     "-1",
     "1.5",
-    "90001",
     "9007199254740992",
     "NaN",
     "",

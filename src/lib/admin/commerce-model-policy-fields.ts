@@ -1,6 +1,5 @@
 /** Versioned, allowlisted CommerceAgent budget descriptors shared by Admin policy editors. */
 export const COMMERCE_MODEL_BUDGET_SCHEMA_VERSION = 1 as const;
-export const LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS = 90_000;
 
 export const COMMERCE_MODEL_BUDGET_FIELDS = [
   {
@@ -102,12 +101,7 @@ function parseField(
     errors[key] = `${label} must be a positive whole number.`;
     return 0;
   }
-  const parsed = Number(input);
-  if (key === "deadlineMs" && parsed > LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS) {
-    errors[key] =
-      `The live Background execution envelope currently supports at most ${LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS} ms. A larger budget requires a coordinated runtime change.`;
-  }
-  return parsed;
+  return Number(input);
 }
 
 export function parseLivePlatformBudgetForm(form: FormData): {

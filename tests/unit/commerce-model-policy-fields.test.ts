@@ -56,9 +56,9 @@ test("Field-level errors reject invalid numbers, unsupported deadline and empty 
         Boolean(e.fieldErrors.outputTokens),
     );
   }
-  assert.throws(
-    () => parseLivePlatformBudgetForm(form({ ...valid, deadlineMs: "90001" })),
-    /Correct the highlighted/,
+  assert.equal(
+    parseLivePlatformBudgetForm(form({ ...valid, deadlineMs: "300000" })).budget.deadlineMs,
+    300_000,
   );
   assert.throws(
     () =>

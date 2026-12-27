@@ -248,7 +248,7 @@ test("SUPER_ADMIN dashboard reads tenant-filtered LIVE rows only", async () => {
 test("invalid form is rejected without opening a transaction", async () => {
   const f = fixture();
   const result = await f.action.saveLiveShopBudgetAction(
-    f.form({ deadlineMs: "90001", reason: "" }),
+    f.form({ deadlineMs: "0", reason: "" }),
   );
   assert.equal(result.ok, false);
   assert.ok(result.fieldErrors.deadlineMs);

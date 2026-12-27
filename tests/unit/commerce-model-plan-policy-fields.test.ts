@@ -64,13 +64,11 @@ test("A requested override must be a valid number with a supported deadline", ()
         !!e.fieldErrors.outputTokens,
     );
   }
-  assert.throws(
-    () =>
-      parseLivePlanBudgetForm(
-        form({ ...basic, override_deadlineMs: "on", deadlineMs: "90001" }),
-      ),
-    (e) =>
-      e instanceof CommerceBudgetValidationError && !!e.fieldErrors.deadlineMs,
+  assert.deepEqual(
+    parseLivePlanBudgetForm(
+      form({ ...basic, override_deadlineMs: "on", deadlineMs: "300000" }),
+    ).budget,
+    { deadlineMs: 300_000 },
   );
   assert.throws(
     () => parseLivePlanBudgetForm(form({ ...basic, reason: "" })),

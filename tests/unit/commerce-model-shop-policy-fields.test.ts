@@ -32,9 +32,17 @@ test("either field may override independently and other input values are ignored
   assert.deepEqual(value.budget, { outputTokens: 1200 });
   assert.equal(value.shopId, "shop-1");
 });
+test("a shop can set a five-minute deadline", () => {
+  const value = parseLiveShopBudgetForm(makeForm({
+    ...common,
+    override_deadlineMs: "on",
+    deadlineMs: "300000",
+  }), "shop-1");
+  assert.deepEqual(value.budget, { deadlineMs: 300_000 });
+});
 test("invalid tokens, deadlines and audit reasons are rejected", () => {
   const invalidCases: Record<string, string>[] = [
-    { override_deadlineMs: "on", deadlineMs: "90001" },
+    { override_deadlineMs: "on", deadlineMs: "-1" },
     { override_outputTokens: "on", outputTokens: "0" },
     { override_outputTokens: "on", outputTokens: "3.5" },
     { reason: " " },

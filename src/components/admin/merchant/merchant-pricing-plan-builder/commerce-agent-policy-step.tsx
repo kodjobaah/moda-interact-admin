@@ -3,7 +3,6 @@
 import { BudgetPolicyFields } from "@/components/admin/commerce-model-policy/budget-policy-fields";
 import {
   type CommerceBudgetKey,
-  LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS,
 } from "@/lib/admin/commerce-model-policy-fields";
 import type { CommerceModelBudget } from "@/lib/admin/commerce-model-policy-fields";
 
@@ -47,8 +46,7 @@ export function isNewPlanBudgetDraftValid(draft: NewPlanBudgetDraft): boolean {
     const n = Number(value);
     return (
       /^[1-9]\d*$/.test(value) &&
-      Number.isSafeInteger(n) &&
-      (key !== "deadlineMs" || n <= LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS)
+      Number.isSafeInteger(n)
     );
   });
 }
@@ -114,10 +112,6 @@ export function CommerceAgentPolicyStep({
           ) as Record<PolicyKey, { value: number; source: string }>
         }
       />
-      <p className="text-xs text-gray-600">
-        The current LIVE Background turn envelope supports deadlines up to{" "}
-        {LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS.toLocaleString()} ms.
-      </p>
       {anyOverride ? (
         <label className="block text-sm font-semibold">
           Policy audit reason

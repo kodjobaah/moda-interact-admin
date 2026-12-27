@@ -262,10 +262,6 @@ export function LiveShopPolicyControls({
               />
             ) : null,
           )}
-          <p className="text-xs text-gray-600">
-            The current LIVE Background turn envelope supports deadlines up to
-            90,000 ms.
-          </p>
           <label
             className="block text-sm font-semibold"
             htmlFor={`shop-policy-reason-${policy.shopId}`}

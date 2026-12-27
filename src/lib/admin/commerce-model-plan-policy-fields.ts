@@ -1,7 +1,6 @@
 import {
   COMMERCE_MODEL_BUDGET_FIELDS,
   CommerceBudgetValidationError,
-  LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS,
   type CommerceBudgetFieldErrors,
   type CommerceBudgetKey,
 } from "./commerce-model-policy-fields.ts";
@@ -64,13 +63,6 @@ export function parseLivePlanBudgetForm(form: FormData): {
       continue;
     }
     const number = Number(value);
-    if (
-      field.key === "deadlineMs" &&
-      number > LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS
-    ) {
-      errors.deadlineMs = `The current LIVE Background envelope supports up to ${LIVE_BACKGROUND_DEADLINE_ENVELOPE_MS} ms.`;
-      continue;
-    }
     budget[field.key] = number;
   }
   const rawVersion = form.get("expectedEditVersion");

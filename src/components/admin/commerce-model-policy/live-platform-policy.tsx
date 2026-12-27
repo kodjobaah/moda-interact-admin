@@ -134,11 +134,6 @@ export function LivePlatformPolicyControls({
                 fieldErrors={errorFields}
                 disabled={pending || !canEdit}
               />
-              <p className="text-xs text-gray-600">
-                The current LIVE Background turn envelope is 90,000 ms. Larger
-                deadlines require coordinated Background support; values are
-                never silently clamped.
-              </p>
               <div>
                 <label
                   htmlFor="commerce-platform-reason"
