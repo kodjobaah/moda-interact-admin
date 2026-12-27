@@ -134,9 +134,12 @@ import { DELIVERY_CONTINUITY_CONTRACT } from "./delivery-continuity-contract";
 import {
   DEFAULT_COMMERCE_RUNNER_LIMITS,
   DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+  DEFAULT_RECOVERY_REPLY_LAYOUTS,
   MAX_RECOVERY_REPLY_DELIVERY_PARTS,
   MIN_RECOVERY_REPLY_DELIVERY_PARTS,
   RECOVERY_REPLY_EXECUTION_KEY,
+  RECOVERY_REPLY_LAYOUTS_KEY,
+  RecoveryReplyLayoutsSchema,
 } from "@modainteract/moda-interact-shared/commerce";
 
 export const RECOVERY_WHATSAPP_DELIVERY_KEY = "recovery.whatsappDelivery";
@@ -206,6 +209,32 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
         ...DEFAULT_COMMERCE_RUNNER_LIMITS,
         maxDeliveryParts: DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
       },
+    },
+    {
+      key: RECOVERY_REPLY_LAYOUTS_KEY,
+      title: "Recovery reply product layouts",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description: "Studio and Background choose a layout by the number of distinct verified products and variants in the reply.",
+      canReset: true,
+      defaultsOnRead: true,
+      defaults: DEFAULT_RECOVERY_REPLY_LAYOUTS,
+      fields: [
+        {
+          name: "singleItemHeading",
+          kind: "enum",
+          label: "Single item heading",
+          description: "Format the product name when the reply includes one verified item.",
+          options: RecoveryReplyLayoutsSchema.shape.singleItemHeading.options,
+        },
+        {
+          name: "multipleItemMarkers",
+          kind: "enum",
+          label: "Multiple item list",
+          description: "Choose numbering or bullets for replies with two or more verified items. Each product and variant appears once.",
+          options: RecoveryReplyLayoutsSchema.shape.multipleItemMarkers.options,
+        },
+      ],
     },
     {
       key: "commerce.recoveryExecution",

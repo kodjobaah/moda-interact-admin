@@ -17,6 +17,7 @@ import {
   publicContracts,
 } from "@/lib/admin/platform-configuration/contracts";
 import { configurationPageData } from "@/lib/admin/platform-configuration/service";
+import { RECOVERY_REPLY_LAYOUTS_KEY } from "@modainteract/moda-interact-shared/commerce";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export default async function PlatformPolicyPage({
     commercePolicy,
     recoveryExecution,
     recoveryReply,
+    recoveryReplyLayouts,
     deliveryContinuity,
   ] = await Promise.all([
     getPlatformBillingPolicy(),
@@ -46,11 +48,17 @@ export default async function PlatformPolicyPage({
       ? configurationPageData("commerce.recoveryReply")
       : null,
     principal.role === "SUPER_ADMIN"
+      ? configurationPageData(RECOVERY_REPLY_LAYOUTS_KEY)
+      : null,
+    principal.role === "SUPER_ADMIN"
       ? configurationPageData("recovery.deliveryContinuity")
       : null,
   ]);
   const recoveryReplyContract = publicContracts(PLATFORM_POLICY_REGISTRY).find(
     (contract) => contract.key === "commerce.recoveryReply",
+  );
+  const recoveryReplyLayoutsContract = publicContracts(PLATFORM_POLICY_REGISTRY).find(
+    (contract) => contract.key === RECOVERY_REPLY_LAYOUTS_KEY,
   );
   const recoveryExecutionContract = publicContracts(
     PLATFORM_POLICY_REGISTRY,
@@ -126,6 +134,20 @@ export default async function PlatformPolicyPage({
                   contract={recoveryReplyContract}
                   snapshot={recoveryReply.snapshot}
                 />
+              )}
+              {recoveryReplyLayouts && recoveryReplyLayoutsContract && (
+                <>
+                  <ConfigurationEditor
+                    key={`${RECOVERY_REPLY_LAYOUTS_KEY}:${recoveryReplyLayouts.snapshot.version}`}
+                    contract={recoveryReplyLayoutsContract}
+                    snapshot={recoveryReplyLayouts.snapshot}
+                  />
+                  <ConfigurationHistoryPanel
+                    history={recoveryReplyLayouts.history}
+                    keyName={RECOVERY_REPLY_LAYOUTS_KEY}
+                    secret={false}
+                  />
+                </>
               )}
               {commercePolicy && (
                 <LivePlatformPolicyControls

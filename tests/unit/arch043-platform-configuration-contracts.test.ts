@@ -42,6 +42,7 @@ test("production allowlist has canonical policy groups including preview storage
     [
       "recovery.whatsappDelivery",
       "commerce.recoveryReply",
+      "commerce.recoveryReplyLayouts",
       "commerce.recoveryExecution",
       "woo.couponSync",
       "woocommerce.billingProvider",
@@ -62,7 +63,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    86,
+    88,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -79,6 +80,16 @@ test("production allowlist has canonical policy groups including preview storage
       });
   }
   assert.equal(registry.has("fixture.sample"), false);
+});
+
+test("recovery reply layouts accept independent single and multi item styles", () => {
+  const contract = registry.get("commerce.recoveryReplyLayouts")!;
+  const values = { singleItemHeading: "PLAIN", multipleItemMarkers: "BULLETS" };
+  assert.deepEqual(validateConfiguration(contract, values), { ok: true, values });
+  assert.equal(validateConfiguration(contract, {
+    ...values,
+    multipleItemMarkers: "GRID",
+  }).ok, false);
 });
 
 test("recovery reply part limits support existing rows and reject values above the photo-row layout capacity", async () => {
