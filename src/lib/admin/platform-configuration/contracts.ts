@@ -10,7 +10,13 @@ export type FieldContract =
       unit?: string;
       section?: string;
     }
-  | { name: string; kind: "boolean"; label: string; description: string }
+  | {
+      name: string;
+      kind: "boolean";
+      label: string;
+      description: string;
+      control?: "switch";
+    }
   | {
       name: string;
       kind: "string";
@@ -125,9 +131,82 @@ export const APPROVED_PREVIEW_SLOT_MS = 120_000;
 
 import { ROUTING_AGENT_CONTRACT } from "./routing-agent-contract";
 import { DELIVERY_CONTINUITY_CONTRACT } from "./delivery-continuity-contract";
+import {
+  DEFAULT_COMMERCE_RUNNER_LIMITS,
+  DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+  MAX_RECOVERY_REPLY_DELIVERY_PARTS,
+  MIN_RECOVERY_REPLY_DELIVERY_PARTS,
+  RECOVERY_REPLY_EXECUTION_KEY,
+} from "@modainteract/moda-interact-shared/commerce";
+
+export const RECOVERY_WHATSAPP_DELIVERY_KEY = "recovery.whatsappDelivery";
 
 export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
   Object.freeze([
+    {
+      key: RECOVERY_WHATSAPP_DELIVERY_KEY,
+      title: "WhatsApp recovery",
+      description:
+        "Control real delivery and Meta template management for this environment. Commerce Studio previews use the fake WhatsApp transport.",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      canReset: false,
+      fields: [
+        {
+          name: "enabled",
+          kind: "boolean",
+          label: "Enable real delivery",
+          control: "switch",
+          description:
+            "Allow recovery workers to send real WhatsApp reminders and replies.",
+        },
+        {
+          name: "manageTemplates",
+          kind: "boolean",
+          label: "Enable Meta template management",
+          control: "switch",
+          description:
+            "Allow workers to submit templates and refresh approval statuses through Meta.",
+        },
+      ],
+    },
+    {
+      key: RECOVERY_REPLY_EXECUTION_KEY,
+      title: "Recovery reply execution",
+      kind: "policy",
+      requiredRole: "SUPER_ADMIN",
+      description:
+        "Background uses these limits for shopper replies. Commerce Studio uses the same delivery limit for checkout recovery previews.",
+      canReset: true,
+      defaultsOnRead: true,
+      fields: [
+        integer("modelSteps", "Model steps", 1, 64),
+        {
+          ...integer(
+            "remoteCalls",
+            "Tool calls per reply",
+            1,
+            Number.MAX_SAFE_INTEGER,
+          ),
+          description:
+            "Total tool calls per reply, including calls reserved for verifying product facts and offers.",
+        },
+        {
+          ...integer(
+            "maxDeliveryParts",
+            "Maximum delivery parts per reply",
+            MIN_RECOVERY_REPLY_DELIVERY_PARTS,
+            MAX_RECOVERY_REPLY_DELIVERY_PARTS,
+          ),
+          description:
+            "For ordered recovery replies, use 1 for text only, 2 for a branding header and answer, or 3 to include the product photo row above the answer.",
+        },
+      ],
+      defaults: {
+        ...DEFAULT_COMMERCE_RUNNER_LIMITS,
+        maxDeliveryParts: DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
+      },
+    },
     {
       key: "commerce.recoveryExecution",
       title: "Recovery execution",
@@ -324,8 +403,9 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
             "studioPreviewRemoteCalls",
             "Studio preview remote calls",
             1,
-            64,
+            Number.MAX_SAFE_INTEGER,
           ),
+          description: "Maximum tool calls for a Studio initial reminder preview.",
           section: "Studio test defaults",
         },
         {
@@ -465,12 +545,14 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       title: "WooCommerce recovery URL policy",
       kind: "policy",
       requiredRole: "SUPER_ADMIN",
-      description: "Control which WooCommerce storefront hostnames can start checkout recovery on this deployment.",
+      description:
+        "Control which WooCommerce storefront hostnames can start checkout recovery on this deployment.",
       canReset: true,
       defaultsOnRead: true,
       defaults: {
         enabled: false,
-        blockedHostSuffixes: "trycloudflare.com, ngrok-free.app, ngrok-free.dev",
+        blockedHostSuffixes:
+          "trycloudflare.com, ngrok-free.app, ngrok-free.dev",
         allowedHosts: "",
       },
       fields: [
@@ -478,13 +560,15 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           name: "enabled",
           kind: "boolean",
           label: "Enable the recovery URL policy",
-          description: "Apply the hostname rules when the API admits a checkout for recovery.",
+          description:
+            "Apply the hostname rules when the API admits a checkout for recovery.",
         },
         {
           name: "blockedHostSuffixes",
           kind: "string",
           label: "Blocked hostname suffixes",
-          description: "Enter comma-separated DNS names, such as trycloudflare.com.",
+          description:
+            "Enter comma-separated DNS names, such as trycloudflare.com.",
           optional: true,
           maxLength: 4096,
         },
@@ -492,7 +576,8 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
           name: "allowedHosts",
           kind: "string",
           label: "Exact hostname exceptions",
-          description: "Enter comma-separated storefront hostnames that may use recovery.",
+          description:
+            "Enter comma-separated storefront hostnames that may use recovery.",
           optional: true,
           maxLength: 4096,
         },
@@ -514,20 +599,32 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
             continue;
           }
           const trimmed = value.trim();
-          if (trimmed && trimmed.split(",").some((entry) => {
-            const host = entry.trim().toLowerCase();
-            return host.length > 253 || !host.includes(".") ||
-              !host.split(".").every((label) =>
-                /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+          if (
+            trimmed &&
+            trimmed.split(",").some((entry) => {
+              const host = entry.trim().toLowerCase();
+              return (
+                host.length > 253 ||
+                !host.includes(".") ||
+                !host
+                  .split(".")
+                  .every((label) =>
+                    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+                  )
               );
-          })) {
+            })
+          ) {
             fieldErrors[name] = "Enter comma-separated DNS hostnames.";
             continue;
           }
           lists[name] = trimmed;
         }
         return Object.keys(fieldErrors).length
-          ? { ok: false, fieldErrors, message: "Correct the highlighted fields." }
+          ? {
+              ok: false,
+              fieldErrors,
+              message: "Correct the highlighted fields.",
+            }
           : { ok: true, values: { enabled: values.enabled, ...lists } };
       },
     },
