@@ -1,5 +1,5 @@
 /** Strict, closed secret-purpose contracts. Values are only returned by an explicit authenticated reveal action. */
-import type { ConfigurationContract, FieldContract } from "./contracts";
+import type { ConfigurationContract, FieldContract } from "./contract-types";
 
 /** Display source environment variable names as help text, not as active runtime configuration. */
 const withEnvironmentReference = (

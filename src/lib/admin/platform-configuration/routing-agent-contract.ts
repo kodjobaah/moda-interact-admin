@@ -1,4 +1,4 @@
-import type { ConfigurationContract, ValidationResult } from "./contracts";
+import type { ConfigurationContract, ValidationResult } from "./contract-types";
 
 export const ROUTING_AGENT_KEY = "recovery.routingAgent";
 export type RoutingAgentPolicy = {

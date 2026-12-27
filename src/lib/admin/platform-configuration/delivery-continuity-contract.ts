@@ -1,4 +1,4 @@
-import type { ConfigurationContract, FieldContract } from "./contracts";
+import type { ConfigurationContract, FieldContract } from "./contract-types";
 
 const integer = (
   name: string,

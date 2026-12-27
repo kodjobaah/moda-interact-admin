@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 const source = (file) =>
   readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
 
 test("no duplicate R2 or support translation policy or retirement switch", () => {
-  const registry = source("src/lib/admin/platform-configuration/contracts.ts");
+  const configurationDirectory = new URL(
+    "../../src/lib/admin/platform-configuration/",
+    import.meta.url,
+  );
+  const registry = readdirSync(configurationDirectory)
+    .filter((name) => name === "contracts.ts" || /-contracts?\.ts$/.test(name))
+    .map((name) => readFileSync(new URL(name, configurationDirectory), "utf8"))
+    .join("\n");
   const page = source(
     "src/app/(protected)/system-controls/platform-configuration/page.tsx",
   );

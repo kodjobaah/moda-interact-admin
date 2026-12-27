@@ -29,7 +29,15 @@ function setup(
     { react: h.react, "react/jsx-runtime": h.jsxRuntime },
   );
   const recoveryContract = { key: "commerce.recoveryExecution" };
+  const replyContract = { key: "commerce.recoveryReply" };
+  const replyLayoutsContract = { key: "commerce.recoveryReplyLayouts" };
   const deliveryContract = { key: "recovery.deliveryContinuity" };
+  const testNames = {
+    [recoveryContract.key]: "recovery-execution",
+    [replyContract.key]: "recovery-reply",
+    [replyLayoutsContract.key]: "recovery-reply-layouts",
+    [deliveryContract.key]: "delivery-continuity",
+  };
   const recovery = { snapshot: { version: 1 }, history: { entries: [] } };
   const pageModule = loadPolicyModule(
     "src/app/(protected)/system-controls/platform-policy/page.tsx",
@@ -38,29 +46,28 @@ function setup(
       "@/components/admin/platform-configuration/configuration-editor": {
         ConfigurationEditor: (props) =>
           h.jsxRuntime.jsx("section", {
-            "data-testid":
-              props.contract.key === deliveryContract.key
-                ? "delivery-continuity-policy"
-                : "recovery-execution-policy",
+            "data-testid": `${testNames[props.contract.key]}-policy`,
             ...props,
           }),
       },
       "@/components/admin/platform-configuration/configuration-history": {
         ConfigurationHistoryPanel: (props) =>
           h.jsxRuntime.jsx("section", {
-            "data-testid":
-              props.keyName === deliveryContract.key
-                ? "delivery-continuity-history"
-                : "recovery-execution-history",
+            "data-testid": `${testNames[props.keyName]}-history`,
             ...props,
           }),
       },
       "@/lib/admin/platform-configuration/contracts": {
         PLATFORM_POLICY_REGISTRY: new Map([
           [recoveryContract.key, recoveryContract],
+          [replyContract.key, replyContract],
+          [replyLayoutsContract.key, replyLayoutsContract],
           [deliveryContract.key, deliveryContract],
         ]),
         publicContracts: (registry) => [...registry.values()],
+      },
+      "@modainteract/moda-interact-shared/commerce": {
+        RECOVERY_REPLY_LAYOUTS_KEY: replyLayoutsContract.key,
       },
       "@/lib/admin/platform-configuration/service": {
         configurationPageData: async (key) => {
@@ -146,6 +153,8 @@ for (const role of ["ADMIN", "SUPPORT"]) {
     assert.deepEqual(context.calls.recovery, []);
     assert.equal(byTestId(root, "recovery-execution-policy"), undefined);
     assert.equal(byTestId(root, "recovery-execution-history"), undefined);
+    assert.equal(byTestId(root, "recovery-reply-layouts-policy"), undefined);
+    assert.equal(byTestId(root, "recovery-reply-layouts-history"), undefined);
     assert.equal(byTestId(root, "delivery-continuity-policy"), undefined);
     assert.equal(byTestId(root, "delivery-continuity-history"), undefined);
     assert.deepEqual(byTestId(root, "billing-policy")?.props.policy, {
@@ -163,6 +172,8 @@ test("SUPER_ADMIN can see billing plus LIVE policy/history, with correct paginat
   assert.deepEqual(context.calls.commerce, [4]);
   assert.deepEqual(context.calls.recovery, [
     "commerce.recoveryExecution",
+    "commerce.recoveryReply",
+    "commerce.recoveryReplyLayouts",
     "recovery.deliveryContinuity",
   ]);
   assert.equal(
@@ -193,10 +204,17 @@ test("SUPER_ADMIN can see billing plus LIVE policy/history, with correct paginat
     root,
     (node) => node.props.id === "platform-policy-panel-billing",
   );
+  const commercePanel = findElement(
+    root,
+    (node) => node.props.id === "platform-policy-panel-commerce",
+  );
   assert.equal(deliveryTab?.props["aria-controls"], deliveryPanel?.props.id);
   assert.ok(byTestId(deliveryPanel, "delivery-continuity-policy"));
   assert.ok(byTestId(deliveryPanel, "delivery-continuity-history"));
   assert.equal(byTestId(billingPanel, "delivery-continuity-policy"), undefined);
+  assert.ok(byTestId(commercePanel, "recovery-reply-policy"));
+  assert.ok(byTestId(commercePanel, "recovery-reply-layouts-policy"));
+  assert.ok(byTestId(commercePanel, "recovery-reply-layouts-history"));
   assert.ok(byTestId(root, "billing-policy"));
   assert.ok(byTestId(root, "mcp-platform-policy"));
   const livePolicy = byTestId(root, "live-platform-policy");

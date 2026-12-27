@@ -88,7 +88,13 @@ test("Shopify, R2, WooCommerce and Meta inputs disclose their environment refere
 });
 
 test("Policy inputs disclose known environment references without changing configuration semantics", () => {
-  const source = read("src/lib/admin/platform-configuration/contracts.ts");
+  const source = [
+    "contract-fields.ts",
+    "platform-service-policy-contracts.ts",
+    "woocommerce-policy-contracts.ts",
+  ]
+    .map((name) => read(`src/lib/admin/platform-configuration/${name}`))
+    .join("\n");
   checkFieldEnvironment(
     source,
     'integer("workerConcurrency", "Worker concurrency"',
