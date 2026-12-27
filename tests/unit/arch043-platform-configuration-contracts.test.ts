@@ -99,6 +99,11 @@ test("recovery reply part limits support existing rows and reject values above t
     maxDeliveryParts: 3,
   });
   const contract = registry.get(key)!;
+  const raisedBudget = { ...snapshot.value, remoteCalls: 105 };
+  assert.deepEqual(validateConfiguration(contract, raisedBudget), {
+    ok: true,
+    values: raisedBudget,
+  });
   assert.equal(
     validateConfiguration(contract, { ...snapshot.value, maxDeliveryParts: 1 })
       .ok,

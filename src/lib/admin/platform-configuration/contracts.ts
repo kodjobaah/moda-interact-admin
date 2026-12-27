@@ -182,7 +182,12 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
       fields: [
         integer("modelSteps", "Model steps", 1, 64),
         {
-          ...integer("remoteCalls", "Tool calls per reply", 1, 64),
+          ...integer(
+            "remoteCalls",
+            "Tool calls per reply",
+            1,
+            Number.MAX_SAFE_INTEGER,
+          ),
           description:
             "Total tool calls per reply, including calls reserved for verifying product facts and offers.",
         },
@@ -398,8 +403,9 @@ export const PLATFORM_POLICY_CONTRACTS: readonly ConfigurationContract[] =
             "studioPreviewRemoteCalls",
             "Studio preview remote calls",
             1,
-            64,
+            Number.MAX_SAFE_INTEGER,
           ),
+          description: "Maximum tool calls for a Studio initial reminder preview.",
           section: "Studio test defaults",
         },
         {
