@@ -77,6 +77,17 @@ export function ConfigurationField({
             </option>
           ))}
         </select>
+      ) : field.kind === "boolean" && field.control === "switch" ? (
+        <input
+          id={id}
+          role="switch"
+          type="checkbox"
+          checked={value === true}
+          disabled={disabled}
+          aria-describedby={describedBy}
+          onChange={(event) => onChange(event.target.checked)}
+          className="h-5 w-5 accent-[var(--brand-600)]"
+        />
       ) : field.kind === "boolean" ? (
         <select
           id={id}

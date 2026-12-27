@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readConfiguration } from "../../src/lib/admin/platform-configuration/repository.ts";
 import {
   PLATFORM_POLICY_CONTRACTS,
   createConfigurationRegistry,
@@ -39,9 +40,12 @@ test("production allowlist has canonical policy groups including preview storage
   assert.deepEqual(
     [...registry.keys()],
     [
+      "recovery.whatsappDelivery",
+      "commerce.recoveryReply",
       "commerce.recoveryExecution",
       "woo.couponSync",
       "woocommerce.billingProvider",
+      "woocommerce.recoveryUrlPolicy",
       "woocommerce.billingEnvironment",
       "speech.transcription",
       "commerce.previewStorage",
@@ -58,7 +62,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    78,
+    86,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -75,6 +79,84 @@ test("production allowlist has canonical policy groups including preview storage
       });
   }
   assert.equal(registry.has("fixture.sample"), false);
+});
+
+test("recovery reply part limits support existing rows and reject values above the photo-row layout capacity", async () => {
+  const key = "commerce.recoveryReply";
+  const db = {
+    platformConfiguration: {
+      findUnique: async () => ({
+        value: { modelSteps: 12, remoteCalls: 10 },
+        version: 1,
+        updatedAt: new Date(),
+      }),
+    },
+  } as unknown as Parameters<typeof readConfiguration>[0];
+  const snapshot = await readConfiguration(db, "test", key, registry);
+  assert.deepEqual(snapshot.value, {
+    modelSteps: 12,
+    remoteCalls: 10,
+    maxDeliveryParts: 3,
+  });
+  const contract = registry.get(key)!;
+  const raisedBudget = { ...snapshot.value, remoteCalls: 105 };
+  assert.deepEqual(validateConfiguration(contract, raisedBudget), {
+    ok: true,
+    values: raisedBudget,
+  });
+  assert.equal(
+    validateConfiguration(contract, { ...snapshot.value, maxDeliveryParts: 1 })
+      .ok,
+    true,
+  );
+  assert.equal(
+    validateConfiguration(contract, { ...snapshot.value, maxDeliveryParts: 4 })
+      .ok,
+    false,
+  );
+});
+
+test("WhatsApp recovery defaults off in Test and saves independent controls", async () => {
+  const key = "recovery.whatsappDelivery";
+  let row: {
+    value: { enabled: boolean; manageTemplates?: boolean };
+    version: number;
+    updatedAt: Date;
+    updatedBy: string;
+  } | null = null;
+  const db = {
+    platformConfiguration: { findUnique: async () => row },
+  } as never;
+  assert.deepEqual((await readConfiguration(db, "test", key, registry)).value, {
+    enabled: false,
+    manageTemplates: false,
+  });
+  assert.deepEqual(
+    (await readConfiguration(db, "production", key, registry)).value,
+    {
+      enabled: true,
+      manageTemplates: true,
+    },
+  );
+
+  row = {
+    value: { enabled: true },
+    version: 1,
+    updatedAt: new Date(),
+    updatedBy: "admin",
+  };
+  const saved = await readConfiguration(db, "test", key, registry);
+  assert.deepEqual(saved.value, { enabled: true, manageTemplates: false });
+  row = {
+    ...row,
+    value: { enabled: false, manageTemplates: true },
+    version: 2,
+  };
+  assert.deepEqual((await readConfiguration(db, "test", key, registry)).value, {
+    enabled: false,
+    manageTemplates: true,
+  });
+  assert.equal(saved.version, 1);
 });
 
 test("WooCommerce billing accepts a WireMock endpoint for sandbox only", () => {
