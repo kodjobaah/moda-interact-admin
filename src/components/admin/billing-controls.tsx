@@ -45,7 +45,7 @@ export function PlatformPolicyControls({
     globalPauseNewRecoveries: boolean;
     globalPauseAutomatedWhatsapp: boolean;
     absoluteOutboundHardLimit: number;
-    defaultWarningPercent: number;
+    dailyLifetimeFreeRecoveryLimit: number | null;
     lifetimeFreeRecoveryAllowance: number;
     minimumUpgradePremiumBps: number;
     defaultOutboundSoftLimit: number;
@@ -89,13 +89,6 @@ export function PlatformPolicyControls({
           name="expectedVersion"
           value={policy?.version ?? -1}
         />
-        <p className="rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm leading-6 text-gray-700">
-          <span className="font-semibold">
-            {adminI18n.t("billingControls.platformLimitRulesTitle")}
-          </span>{" "}
-          {adminI18n.t("billingControls.platformLimitRulesDescription")}
-        </p>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-gray-700">
             {adminI18n.t("billingControls.absoluteHardLimit")}
@@ -103,7 +96,7 @@ export function PlatformPolicyControls({
               aria-describedby="absoluteOutboundHardLimit-help"
               className={inputClass}
               type="number"
-              min="1"
+
               name="absoluteOutboundHardLimit"
               defaultValue={policy?.absoluteOutboundHardLimit ?? ""}
               required
@@ -122,7 +115,7 @@ export function PlatformPolicyControls({
               aria-describedby="whatsappRecipientSuppressionDays-help"
               className={inputClass}
               type="number"
-              min="1"
+
               step="1"
               name="whatsappRecipientSuppressionDays"
               defaultValue={policy?.whatsappRecipientSuppressionDays ?? 7}
@@ -144,7 +137,7 @@ export function PlatformPolicyControls({
               aria-describedby="defaultOutboundSoftLimit-help"
               className={inputClass}
               type="number"
-              min="1"
+
               name="defaultOutboundSoftLimit"
               defaultValue={policy?.defaultOutboundSoftLimit ?? ""}
               required
@@ -163,7 +156,7 @@ export function PlatformPolicyControls({
               aria-describedby="defaultOutboundHardLimit-help"
               className={inputClass}
               type="number"
-              min="2"
+
               name="defaultOutboundHardLimit"
               defaultValue={policy?.defaultOutboundHardLimit ?? ""}
               required
@@ -182,7 +175,7 @@ export function PlatformPolicyControls({
               aria-describedby="terminalMessageReservedSlots-help"
               className={inputClass}
               type="number"
-              min="1"
+
               name="terminalMessageReservedSlots"
               defaultValue={policy?.terminalMessageReservedSlots ?? ""}
               required
@@ -205,8 +198,7 @@ export function PlatformPolicyControls({
               aria-describedby="minimumUpgradePremiumBps-help"
               className={inputClass}
               type="number"
-              min="0"
-              max="10000"
+
               step="1"
               name="minimumUpgradePremiumBps"
               defaultValue={policy?.minimumUpgradePremiumBps ?? 2000}
@@ -221,32 +213,12 @@ export function PlatformPolicyControls({
           </label>
 
           <label className="text-sm font-medium text-gray-700">
-            {adminI18n.t("billingControls.warningPercent")}
-            <input
-              aria-describedby="defaultWarningPercent-help"
-              className={inputClass}
-              type="number"
-              min="0"
-              max="100"
-              name="defaultWarningPercent"
-              defaultValue={policy?.defaultWarningPercent ?? 80}
-              required
-            />
-            <span
-              id="defaultWarningPercent-help"
-              className="mt-1 block text-xs font-normal leading-5 text-gray-500"
-            >
-              {adminI18n.t("billingControls.warningPercentHelp")}
-            </span>
-          </label>
-
-          <label className="text-sm font-medium text-gray-700">
             {adminI18n.t("billingControls.lifetimeFreeRecoveryAllowance")}
             <input
               aria-describedby="lifetimeFreeRecoveryAllowance-help"
               className={inputClass}
               type="number"
-              min="0"
+
               step="1"
               name="lifetimeFreeRecoveryAllowance"
               defaultValue={policy?.lifetimeFreeRecoveryAllowance ?? ""}
@@ -257,6 +229,25 @@ export function PlatformPolicyControls({
               className="mt-1 block text-xs font-normal leading-5 text-gray-500"
             >
               {adminI18n.t("billingControls.lifetimeFreeRecoveryAllowanceHelp")}
+            </span>
+          </label>
+          <label className="text-sm font-medium text-gray-700">
+            {adminI18n.t("billingControls.dailyLifetimeFreeRecoveryLimit")}
+            <input
+              aria-describedby="dailyLifetimeFreeRecoveryLimit-help"
+              className={inputClass}
+              type="number"
+              step="1"
+              name="dailyLifetimeFreeRecoveryLimit"
+              defaultValue={policy?.dailyLifetimeFreeRecoveryLimit ?? ""}
+            />
+            <span
+              id="dailyLifetimeFreeRecoveryLimit-help"
+              className="mt-1 block text-xs font-normal leading-5 text-gray-500"
+            >
+              {adminI18n.t(
+                "billingControls.dailyLifetimeFreeRecoveryLimitHelp",
+              )}
             </span>
           </label>
         </div>

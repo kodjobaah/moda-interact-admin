@@ -38,14 +38,12 @@ test("Platform policy editor includes the bounded initial outreach call budget",
   });
 });
 
-test("Field-level errors reject invalid numbers, unsupported deadline and empty reason", () => {
+test("Field-level errors reject non-integer numbers, unsafe precision and empty reason", () => {
   for (const value of [
-    "-1",
     "1.5",
     "",
     "9007199254740992",
     "Infinity",
-    "0",
     "1e3",
   ]) {
     assert.throws(
@@ -119,8 +117,8 @@ test("a cached two-field Platform form is rejected rather than resetting the out
   );
 });
 
-test("initial outreach calls accept only safe integers within the existing runtime range", () => {
-  for (const value of [1, 64, 65]) {
+test("initial outreach calls accept signed safe integers", () => {
+  for (const value of [-1, 0, 1, 64, 65, Number.MAX_SAFE_INTEGER]) {
     assert.equal(
       parseLivePlatformBudgetForm(
         form({ ...valid, initialOutreachToolCalls: String(value) }),
@@ -140,8 +138,6 @@ test("initial outreach calls accept only safe integers within the existing runti
     );
   }
   for (const value of [
-    "0",
-    "-1",
     "1.5",
     "",
     "Infinity",
@@ -158,7 +154,7 @@ test("initial outreach calls accept only safe integers within the existing runti
         Boolean(error.fieldErrors.initialOutreachToolCalls),
     );
   }
-  for (const value of [0, -1, 1.5, null, "16", Number.MAX_SAFE_INTEGER + 1]) {
+  for (const value of [1.5, null, "16", Number.MAX_SAFE_INTEGER + 1]) {
     assert.throws(() =>
       readCommerceModelBudget(
         {

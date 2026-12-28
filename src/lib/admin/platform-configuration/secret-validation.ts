@@ -53,8 +53,8 @@ export function validateSecretPayload(
       if (
         typeof input !== "number" ||
         !Number.isSafeInteger(input) ||
-        input < field.min ||
-        input > field.max
+        (field.min !== undefined && input < field.min) ||
+        (field.max !== undefined && input > field.max)
       ) {
         throw new ConfigurationError("INVALID_INPUT", "Invalid R2 size limit.");
       }

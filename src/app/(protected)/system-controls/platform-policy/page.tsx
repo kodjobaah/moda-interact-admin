@@ -10,63 +10,61 @@ import { getPlatformBillingPolicy } from "@/lib/admin/billing-controls";
 import { getLivePlatformPolicyDashboard } from "@/lib/admin/commerce-model-platform-policy";
 import { requirePlatformAdminPage } from "@/lib/auth/platform-admin";
 import { PlatformPolicyTabs } from "@/components/admin/platform-policy-tabs";
-import { ConfigurationEditor } from "@/components/admin/platform-configuration/configuration-editor";
-import { ConfigurationHistoryPanel } from "@/components/admin/platform-configuration/configuration-history";
-import {
-  PLATFORM_POLICY_REGISTRY,
-  publicContracts,
-} from "@/lib/admin/platform-configuration/contracts";
-import { configurationPageData } from "@/lib/admin/platform-configuration/service";
-import { RECOVERY_REPLY_LAYOUTS_KEY } from "@modainteract/moda-interact-shared/commerce";
+
+import { CommerceExecutionPolicyNavigation } from "@/components/admin/commerce-model-policy/commerce-execution-policy-navigation";
+import { readPlatformPolicyEditor } from "@/components/admin/platform-configuration/platform-policy-editor-panel";
+import { commercePolicySections } from "@/lib/admin/platform-configuration/platform-policy-navigation";
+import { DELIVERY_CONTINUITY_KEY } from "@/lib/admin/platform-configuration/delivery-continuity-contract";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlatformPolicyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ commerceHistoryPage?: string }>;
+  searchParams: Promise<{
+    section?: string;
+    commerce?: string;
+    commerceHistoryPage?: string;
+    cursor?: string;
+  }>;
 }) {
   const principal = await requirePlatformAdminPage();
-  const rawPage = (await searchParams).commerceHistoryPage ?? "0";
+  const params = await searchParams;
+  const rawPage = params.commerceHistoryPage ?? "0";
   const page = /^\d{1,4}$/.test(rawPage) ? Math.min(Number(rawPage), 1000) : 0;
-  const [
-    policy,
-    commercePolicy,
-    recoveryExecution,
-    recoveryReply,
-    recoveryReplyLayouts,
-    deliveryContinuity,
-  ] = await Promise.all([
-    getPlatformBillingPolicy(),
-    principal.role === "SUPER_ADMIN"
-      ? getLivePlatformPolicyDashboard(page)
-      : null,
-    principal.role === "SUPER_ADMIN"
-      ? configurationPageData("commerce.recoveryExecution")
-      : null,
-    principal.role === "SUPER_ADMIN"
-      ? configurationPageData("commerce.recoveryReply")
-      : null,
-    principal.role === "SUPER_ADMIN"
-      ? configurationPageData(RECOVERY_REPLY_LAYOUTS_KEY)
-      : null,
-    principal.role === "SUPER_ADMIN"
-      ? configurationPageData("recovery.deliveryContinuity")
-      : null,
-  ]);
-  const recoveryReplyContract = publicContracts(PLATFORM_POLICY_REGISTRY).find(
-    (contract) => contract.key === "commerce.recoveryReply",
-  );
-  const recoveryReplyLayoutsContract = publicContracts(PLATFORM_POLICY_REGISTRY).find(
-    (contract) => contract.key === RECOVERY_REPLY_LAYOUTS_KEY,
-  );
-  const recoveryExecutionContract = publicContracts(
-    PLATFORM_POLICY_REGISTRY,
-  ).find((contract) => contract.key === "commerce.recoveryExecution");
-
-  const deliveryContinuityContract = publicContracts(
-    PLATFORM_POLICY_REGISTRY,
-  ).find((contract) => contract.key === "recovery.deliveryContinuity");
+  const canEdit = principal.role === "SUPER_ADMIN";
+  const initialTab =
+    canEdit && params.section === "deliveryContinuity"
+      ? "deliveryContinuity"
+      : canEdit && (params.section === "commerce" || params.commerceHistoryPage)
+        ? "commerce"
+        : params.section === "mcp"
+          ? "mcp"
+          : "billing";
+  const section =
+    commercePolicySections.find(({ id }) => id === params.commerce) ??
+    (params.commerceHistoryPage
+      ? commercePolicySections[3]
+      : commercePolicySections[0]);
+  const [policy, commercePolicy, commerceEditor, deliveryEditor] =
+    await Promise.all([
+      getPlatformBillingPolicy(),
+      canEdit && section.key === null
+        ? getLivePlatformPolicyDashboard(page)
+        : null,
+      canEdit && section.key !== null
+        ? readPlatformPolicyEditor(
+            section.key,
+            initialTab === "commerce" ? params.cursor : undefined,
+          )
+        : null,
+      canEdit
+        ? readPlatformPolicyEditor(
+            DELIVERY_CONTINUITY_KEY,
+            initialTab === "deliveryContinuity" ? params.cursor : undefined,
+          )
+        : null,
+    ]);
 
   let mcpDocument: McpExecutionPolicyDocument | null = null;
   let mcpError: string | null = null;
@@ -84,22 +82,9 @@ export default async function PlatformPolicyPage({
       <div className="flex-1 overflow-auto p-4 sm:p-8">
         <PlatformPolicyTabs
           billing={<PlatformPolicyControls policy={policy} />}
-          deliveryContinuity={
-            deliveryContinuity && deliveryContinuityContract ? (
-              <div className="space-y-6">
-                <ConfigurationEditor
-                  key={`recovery.deliveryContinuity:${deliveryContinuity.snapshot.version}`}
-                  contract={deliveryContinuityContract}
-                  snapshot={deliveryContinuity.snapshot}
-                />
-                <ConfigurationHistoryPanel
-                  history={deliveryContinuity.history}
-                  keyName="recovery.deliveryContinuity"
-                  secret={false}
-                />
-              </div>
-            ) : null
-          }
+          key={initialTab}
+          initialTab={initialTab}
+          deliveryContinuity={deliveryEditor}
           mcp={
             principal.role === "SUPER_ADMIN" ? (
               <McpExecutionPolicyControls
@@ -113,57 +98,27 @@ export default async function PlatformPolicyPage({
             )
           }
           commerce={
-            <div className="space-y-6">
-              {recoveryExecution && recoveryExecutionContract && (
-                <>
-                  <ConfigurationEditor
-                    key={`${recoveryExecution.snapshot.version}`}
-                    contract={recoveryExecutionContract}
-                    snapshot={recoveryExecution.snapshot}
+            canEdit ? (
+              <CommerceExecutionPolicyNavigation selected={section.id}>
+                {commerceEditor}
+                {commercePolicy && (
+                  <LivePlatformPolicyControls
+                    key={
+                      commercePolicy.policy
+                        ? `${commercePolicy.policy.id}:${commercePolicy.policy.editVersion}`
+                        : "missing"
+                    }
+                    policy={commercePolicy.policy}
+                    history={commercePolicy.history}
+                    page={page}
+                    hasMore={commercePolicy.hasMore}
+                    canEdit
                   />
-                  <ConfigurationHistoryPanel
-                    history={recoveryExecution.history}
-                    keyName="commerce.recoveryExecution"
-                    secret={false}
-                  />
-                </>
-              )}
-              {recoveryReply && recoveryReplyContract && (
-                <ConfigurationEditor
-                  key={`commerce.recoveryReply:${recoveryReply.snapshot.version}`}
-                  contract={recoveryReplyContract}
-                  snapshot={recoveryReply.snapshot}
-                />
-              )}
-              {recoveryReplyLayouts && recoveryReplyLayoutsContract && (
-                <>
-                  <ConfigurationEditor
-                    key={`${RECOVERY_REPLY_LAYOUTS_KEY}:${recoveryReplyLayouts.snapshot.version}`}
-                    contract={recoveryReplyLayoutsContract}
-                    snapshot={recoveryReplyLayouts.snapshot}
-                  />
-                  <ConfigurationHistoryPanel
-                    history={recoveryReplyLayouts.history}
-                    keyName={RECOVERY_REPLY_LAYOUTS_KEY}
-                    secret={false}
-                  />
-                </>
-              )}
-              {commercePolicy && (
-                <LivePlatformPolicyControls
-                  key={
-                    commercePolicy.policy
-                      ? `${commercePolicy.policy.id}:${commercePolicy.policy.editVersion}`
-                      : "missing"
-                  }
-                  policy={commercePolicy.policy}
-                  history={commercePolicy.history}
-                  page={page}
-                  hasMore={commercePolicy.hasMore}
-                  canEdit={principal.role === "SUPER_ADMIN"}
-                />
-              )}
-            </div>
+                )}
+              </CommerceExecutionPolicyNavigation>
+            ) : (
+              <p>SUPER_ADMIN access is required.</p>
+            )
           }
         />
       </div>

@@ -23,7 +23,7 @@ function runBehaviorScript(script) {
   return JSON.parse(output.trim().split("\n").at(-1));
 }
 
-test("accepts strict non-negative lifetime Free defaults", () => {
+test("accepts signed lifetime Free defaults with whole-number validation", () => {
   const result = runBehaviorScript(`
     import { parsePlatformBillingPolicyForm } from ${JSON.stringify(validationUrl)};
     const attempt = (value) => {
@@ -33,7 +33,7 @@ test("accepts strict non-negative lifetime Free defaults", () => {
     };
     console.log(JSON.stringify({
       accepted: attempt('7'),
-      negativeRejected: attempt('-1'),
+      negativeAccepted: attempt('-1'),
       blankRejected: attempt(''),
       decimalRejected: attempt('1.5'),
       nanRejected: attempt('NaN'),
@@ -41,14 +41,14 @@ test("accepts strict non-negative lifetime Free defaults", () => {
   `);
   assert.deepEqual(result, {
     accepted: 7,
-    negativeRejected: null,
+    negativeAccepted: -1,
     blankRejected: null,
     decimalRejected: null,
     nanRejected: null,
   });
 });
 
-test("enforces existing platform policy bounds and a required reason", () => {
+test("accepts independently chosen platform values and still requires an audit reason", () => {
   const result = runBehaviorScript(`
     import { parsePlatformBillingPolicyForm } from ${JSON.stringify(validationUrl)};
     const attempt = (values) => {
@@ -57,21 +57,21 @@ test("enforces existing platform policy bounds and a required reason", () => {
       try { parsePlatformBillingPolicyForm(form); return false; } catch { return true; }
     };
     console.log(JSON.stringify({
-      warningAbove100Rejected: attempt({ defaultWarningPercent: '101' }),
+      largePremiumRejected: attempt({ minimumUpgradePremiumBps: '12000' }),
       zeroHardLimitRejected: attempt({ absoluteOutboundHardLimit: '0' }),
       terminalReserveAtHardLimitRejected: attempt({ defaultOutboundHardLimit: '2', terminalMessageReservedSlots: '2' }),
       missingReasonRejected: attempt({ reason: '' }),
     }));
   `);
   assert.deepEqual(result, {
-    warningAbove100Rejected: true,
-    zeroHardLimitRejected: true,
-    terminalReserveAtHardLimitRejected: true,
+    largePremiumRejected: false,
+    zeroHardLimitRejected: false,
+    terminalReserveAtHardLimitRejected: false,
     missingReasonRejected: true,
   });
 });
 
-test("requires a positive whole-number WhatsApp recipient suppression duration", () => {
+test("requires a whole-number WhatsApp recipient suppression duration", () => {
   const result = runBehaviorScript(`
     import { parsePlatformBillingPolicyForm } from ${JSON.stringify(validationUrl)};
     const attempt = (value, include = true) => {
@@ -82,19 +82,43 @@ test("requires a positive whole-number WhatsApp recipient suppression duration",
     };
     console.log(JSON.stringify({
       accepted: attempt('7'),
-      zeroRejected: attempt('0'),
-      negativeRejected: attempt('-1'),
+      zeroAccepted: attempt('0'),
+      negativeAccepted: attempt('-1'),
       decimalRejected: attempt('1.5'),
       missingRejected: attempt('', false),
     }));
   `);
   assert.deepEqual(result, {
     accepted: 7,
-    zeroRejected: null,
-    negativeRejected: null,
+    zeroAccepted: 0,
+    negativeAccepted: -1,
     decimalRejected: null,
     missingRejected: null,
   });
+});
+
+test("distinguishes an omitted daily cap, an explicit clear, and zero", () => {
+  const result = runBehaviorScript(`
+    import { parsePlatformBillingPolicyForm } from ${JSON.stringify(validationUrl)};
+    const form = new FormData();
+    for (const [key, value] of Object.entries({
+      expectedVersion: '2', absoluteOutboundHardLimit: '20',
+      defaultOutboundSoftLimit: '10', defaultOutboundHardLimit: '20',
+      terminalMessageReservedSlots: '1', whatsappRecipientSuppressionDays: '7',
+      lifetimeFreeRecoveryAllowance: '5', minimumUpgradePremiumBps: '2000', reason: 'policy change'
+    })) form.set(key, value);
+    const omitted = Object.hasOwn(parsePlatformBillingPolicyForm(form), 'dailyLifetimeFreeRecoveryLimit');
+    form.set('dailyLifetimeFreeRecoveryLimit', '');
+    const cleared = parsePlatformBillingPolicyForm(form).dailyLifetimeFreeRecoveryLimit;
+    form.set('dailyLifetimeFreeRecoveryLimit', '0');
+    const zero = parsePlatformBillingPolicyForm(form).dailyLifetimeFreeRecoveryLimit;
+    console.log(JSON.stringify({ omitted, cleared, zero }));
+  `);
+  assert.deepEqual(result, { omitted: false, cleared: null, zero: 0 });
+  assert.match(
+    actionSource,
+    /values\.dailyLifetimeFreeRecoveryLimit !== undefined/,
+  );
 });
 
 test("billing policy writes use the shared row CAS and preserve MCP JSONB", () => {
@@ -163,7 +187,7 @@ test("keeps policy changes protected, audited, and internal-only", () => {
   );
   assert.match(
     componentSource,
-    /min="1"[\s\S]*?step="1"[\s\S]*?name="whatsappRecipientSuppressionDays"/,
+    /step="1"[\s\S]*?name="whatsappRecipientSuppressionDays"/,
   );
   const catalogue = JSON.parse(
     readFileSync(resolve(root, "src/i18n/locales/en.json"), "utf8"),
@@ -205,7 +229,7 @@ test("platform policy explains the controls and reports mutations inline with du
     "billingControls.terminalReservedSlotsHelp",
     "billingControls.whatsappRecipientSuppressionDaysHelp",
     "billingControls.minimumUpgradePremiumHelp",
-    "billingControls.warningPercentHelp",
+    "billingControls.dailyLifetimeFreeRecoveryLimitHelp",
     "billingControls.pauseNewRecoveriesHelp",
     "billingControls.pauseAutomatedWhatsappHelp",
     "billingControls.reasonHelp",
@@ -214,10 +238,7 @@ test("platform policy explains the controls and reports mutations inline with du
     assert.ok(catalogue[key].length > 20);
   }
 
-  assert.match(
-    componentSource,
-    /billingControls\.platformLimitRulesDescription/,
-  );
+  assert.match(componentSource, /name="dailyLifetimeFreeRecoveryLimit"/);
   assert.match(formSource, /role=\{result\.ok \? "status" : "alert"\}/);
   assert.match(formSource, /submittingRef\.current/);
   assert.match(formSource, /disabled=\{pending\}/);

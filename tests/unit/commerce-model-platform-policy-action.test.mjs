@@ -213,7 +213,7 @@ test("save action rejects unauthorized role before transaction", async () => {
 test("save action returns field errors without executing a transaction", async () => {
   const f = fixture();
   const result = await f.action.saveLivePlatformBudgetAction(
-    f.form({ deadlineMs: "-1", reason: "" }),
+    f.form({ deadlineMs: "-1.5", reason: "" }),
   );
   assert.equal(result.ok, false);
   assert.ok(result.fieldErrors.deadlineMs);

@@ -78,11 +78,13 @@ export function validateConfiguration(
         if (
           typeof value !== "number" ||
           !Number.isSafeInteger(value) ||
-          value < field.min ||
-          value > field.max
+          (field.min !== undefined && value < field.min) ||
+          (field.max !== undefined && value > field.max)
         )
           errors[field.name] =
-            `Enter a whole number from ${field.min} to ${field.max}.`;
+            field.min !== undefined && field.max !== undefined
+              ? `Enter a whole number from ${field.min} to ${field.max}.`
+              : "Enter a whole number.";
         else values[field.name] = value;
         break;
       case "boolean":

@@ -87,9 +87,9 @@ export function LivePlatformPolicyControls({
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600">
           Administrator-managed LIVE defaults for CommerceAgent execution. Price
-          Plan and Merchant overrides are managed separately. The initial
-          outreach tool-call limit also bounds the Studio checkout outreach
-          simulation.
+          Plan and Merchant overrides are managed separately. Background uses
+          the initial outreach tool-call limit. Studio uses its own preview tool
+          budget.
         </p>
       </div>
       {!policy ? (
@@ -237,7 +237,7 @@ export function LivePlatformPolicyControls({
           {page > 0 ? (
             <a
               className="text-[var(--brand-700)] underline"
-              href={`/system-controls/platform-policy?commerceHistoryPage=${page - 1}`}
+              href={`/system-controls/platform-policy?section=commerce&commerce=live&commerceHistoryPage=${page - 1}`}
             >
               Previous page
             </a>
@@ -246,7 +246,7 @@ export function LivePlatformPolicyControls({
           {hasMore ? (
             <a
               className="text-[var(--brand-700)] underline"
-              href={`/system-controls/platform-policy?commerceHistoryPage=${page + 1}`}
+              href={`/system-controls/platform-policy?section=commerce&commerce=live&commerceHistoryPage=${page + 1}`}
             >
               Next page
             </a>

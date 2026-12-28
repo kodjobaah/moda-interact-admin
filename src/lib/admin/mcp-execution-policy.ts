@@ -36,12 +36,6 @@ export class McpPolicyConflict extends Error {
   }
 }
 
-const CAPS: McpExecutionLimits = {
-  toolDeadlineMs: 600_000,
-  providerResponseTimeoutMs: 600_000,
-  maxProviderRequests: 1_000,
-  maxResponseBytes: 16_777_216,
-};
 const FIELD_LABELS: Record<keyof McpExecutionLimits, string> = {
   toolDeadlineMs: "Tool deadline (ms)",
   providerResponseTimeoutMs: "Provider response timeout (ms)",
@@ -55,19 +49,9 @@ function object(value: unknown): Record<string, unknown> | null {
     ? (value as Record<string, unknown>)
     : null;
 }
-function positiveBounded(
-  value: unknown,
-  field: keyof McpExecutionLimits,
-): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < 1 ||
-    value > CAPS[field]
-  ) {
-    throw new Error(
-      `${FIELD_LABELS[field]} must be a whole number between 1 and ${CAPS[field]}.`,
-    );
+function wholeNumber(value: unknown, field: keyof McpExecutionLimits): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new Error(`${FIELD_LABELS[field]} must be a whole number.`);
   }
   return value;
 }
@@ -84,25 +68,17 @@ function readLimits(value: unknown): McpExecutionLimits {
     );
   }
   const limits = {
-    toolDeadlineMs: positiveBounded(data.toolDeadlineMs, "toolDeadlineMs"),
-    providerResponseTimeoutMs: positiveBounded(
+    toolDeadlineMs: wholeNumber(data.toolDeadlineMs, "toolDeadlineMs"),
+    providerResponseTimeoutMs: wholeNumber(
       data.providerResponseTimeoutMs,
       "providerResponseTimeoutMs",
     ),
-    maxProviderRequests: positiveBounded(
+    maxProviderRequests: wholeNumber(
       data.maxProviderRequests,
       "maxProviderRequests",
     ),
-    maxResponseBytes: positiveBounded(
-      data.maxResponseBytes,
-      "maxResponseBytes",
-    ),
+    maxResponseBytes: wholeNumber(data.maxResponseBytes, "maxResponseBytes"),
   };
-  if (limits.providerResponseTimeoutMs > limits.toolDeadlineMs) {
-    throw new Error(
-      "Provider response timeout must not exceed the total tool deadline.",
-    );
-  }
   return limits;
 }
 
@@ -145,10 +121,10 @@ function requiredInteger(
   field: keyof McpExecutionLimits,
 ): number {
   const raw = form.get(field);
-  if (typeof raw !== "string" || !/^[0-9]+$/.test(raw.trim())) {
+  if (typeof raw !== "string" || !/^-?\d+$/.test(raw.trim())) {
     throw new Error(`${FIELD_LABELS[field]} must be a whole number.`);
   }
-  return positiveBounded(Number(raw.trim()), field);
+  return wholeNumber(Number(raw.trim()), field);
 }
 export function parseMcpPolicyEdit(form: FormData): McpPolicyEdit {
   const environment = form.get("environment");

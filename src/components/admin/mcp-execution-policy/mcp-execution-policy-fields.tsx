@@ -4,30 +4,26 @@ import type { McpExecutionLimits } from "@/lib/admin/mcp-execution-policy";
 
 type Key = keyof McpExecutionLimits;
 export type FieldValues = Record<Key, string>;
-const FIELDS: { key: Key; title: string; help: string; max: number }[] = [
+const FIELDS: { key: Key; title: string; help: string }[] = [
   {
     key: "toolDeadlineMs",
     title: "Tool deadline (milliseconds)",
     help: "Maximum total time allowed for a single tool execution, including provider operations.",
-    max: 600000,
   },
   {
     key: "providerResponseTimeoutMs",
     title: "Provider response timeout (milliseconds)",
-    help: "Maximum time for one provider response. Must not exceed the tool deadline.",
-    max: 600000,
+    help: "Maximum time for one provider response. The total tool deadline can end the request sooner.",
   },
   {
     key: "maxProviderRequests",
     title: "Maximum provider requests",
     help: "Maximum external provider requests permitted for one tool execution.",
-    max: 1000,
   },
   {
     key: "maxResponseBytes",
     title: "Maximum response bytes",
     help: "Maximum serialized response size allowed for a tool result.",
-    max: 16777216,
   },
 ];
 
@@ -52,8 +48,6 @@ export function McpExecutionPolicyFields({
             name={field.key}
             type="number"
             required
-            min="1"
-            max={field.max}
             step="1"
             value={values[field.key]}
             onChange={(event) => onChange(field.key, event.target.value)}

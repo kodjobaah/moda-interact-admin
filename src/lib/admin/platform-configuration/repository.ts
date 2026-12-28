@@ -73,6 +73,19 @@ export async function readConfiguration(
     };
   const { validateConfiguration } = await import("./contracts");
   const storedValue = row.value;
+  const compatibleValue =
+    key === "commerce.recoveryExecution" &&
+    storedValue &&
+    typeof storedValue === "object" &&
+    !Array.isArray(storedValue)
+      ? Object.fromEntries(
+          Object.entries(storedValue).filter(
+            ([name]) =>
+              name !== "initialOutreachToolCalls" &&
+              name !== "offerAiTimeoutMs",
+          ),
+        )
+      : storedValue;
   // Existing revisions inherit fields introduced after they were saved.
   const policyDefaults =
     key === DELIVERY_CONTINUITY_KEY
@@ -88,11 +101,11 @@ export async function readConfiguration(
             ? { maxDeliveryParts: DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS }
             : {};
   const policyValue =
-    storedValue &&
-    typeof storedValue === "object" &&
-    !Array.isArray(storedValue)
-      ? { ...policyDefaults, ...storedValue }
-      : storedValue;
+    compatibleValue &&
+    typeof compatibleValue === "object" &&
+    !Array.isArray(compatibleValue)
+      ? { ...policyDefaults, ...compatibleValue }
+      : compatibleValue;
   const result = validateConfiguration(contract, policyValue);
   const safeRecord =
     policyValue &&

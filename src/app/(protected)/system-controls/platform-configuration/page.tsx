@@ -11,7 +11,8 @@ import { mutateWhatsAppSenderPoolAction } from "@/app/actions/whatsapp-sender-po
 import { tAdmin } from "@/i18n";
 import { RoutingAgentEditor } from "@/components/admin/platform-configuration/routing-agent-editor";
 import { PreviewStorageControls } from "@/components/admin/platform-configuration/preview-storage-controls";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { platformPolicyHref } from "@/lib/admin/platform-configuration/platform-policy-navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ConfigurationEditor } from "@/components/admin/platform-configuration/configuration-editor";
 import { ConfigurationNavigation } from "@/components/admin/platform-configuration/configuration-navigation";
@@ -56,6 +57,13 @@ export default async function PlatformConfigurationPage({
   const contracts = publicContracts(PLATFORM_CONFIGURATION_REGISTRY, true);
   const requestedKey = params.key ?? contracts[0]?.key;
   if (!requestedKey) notFound();
+  const policyHref = platformPolicyHref(requestedKey);
+  if (policyHref)
+    redirect(
+      params.cursor
+        ? `${policyHref}&cursor=${encodeURIComponent(params.cursor)}`
+        : policyHref,
+    );
   const isBillingEnvironmentHistory =
     requestedKey === WOO_BILLING_ENVIRONMENT_KEY;
   const key = isBillingEnvironmentHistory
@@ -63,7 +71,9 @@ export default async function PlatformConfigurationPage({
     : requestedKey;
   const navigation = [
     ...contracts.filter(
-      (contract) => contract.key !== WOO_BILLING_ENVIRONMENT_KEY,
+      (contract) =>
+        contract.key !== WOO_BILLING_ENVIRONMENT_KEY &&
+        !platformPolicyHref(contract.key),
     ),
     { key: SHOP_REMOVAL_KEY, title: tAdmin("shopRemoval.title") },
   ];

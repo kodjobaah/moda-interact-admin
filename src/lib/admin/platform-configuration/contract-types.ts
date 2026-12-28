@@ -5,8 +5,8 @@ export type FieldContract =
       kind: "integer";
       label: string;
       description: string;
-      min: number;
-      max: number;
+      min?: number;
+      max?: number;
       unit?: string;
       section?: string;
     }

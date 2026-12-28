@@ -63,7 +63,7 @@ test("production allowlist has canonical policy groups including preview storage
       (sum, contract) => sum + contract.fields.length,
       0,
     ),
-    88,
+    86,
   );
   for (const contract of registry.values()) {
     assert.equal(contract.requiredRole, "SUPER_ADMIN");
@@ -92,7 +92,7 @@ test("recovery reply layouts accept independent single and multi item styles", (
   }).ok, false);
 });
 
-test("recovery reply part limits support existing rows and reject values above the photo-row layout capacity", async () => {
+test("recovery reply part limits support existing rows and accept administrator-chosen counts", async () => {
   const key = "commerce.recoveryReply";
   const db = {
     platformConfiguration: {
@@ -123,7 +123,7 @@ test("recovery reply part limits support existing rows and reject values above t
   assert.equal(
     validateConfiguration(contract, { ...snapshot.value, maxDeliveryParts: 4 })
       .ok,
-    false,
+    true,
   );
 });
 
@@ -209,7 +209,7 @@ test("single-source descriptor controls strict types, bounds and unknown fields"
       contract.fields.map((field) => [
         field.name,
         field.kind === "integer"
-          ? field.min
+          ? (field.min ?? 0)
           : field.kind === "boolean"
             ? false
             : field.kind === "enum"
@@ -238,8 +238,8 @@ test("single-source descriptor controls strict types, bounds and unknown fields"
       if (field.kind !== "nullable-https-url" || !field.optional)
         rejected(undefined);
       if (field.kind === "integer") {
-        rejected(field.min - 1);
-        rejected(field.max + 1);
+        if (field.min !== undefined) rejected(field.min - 1);
+        if (field.max !== undefined) rejected(field.max + 1);
         rejected("4");
         rejected(1.5);
       }
@@ -414,7 +414,7 @@ test("existing recovery execution revisions inherit the configurable outreach ce
   const db = {
     platformConfiguration: {
       findUnique: async () => ({
-        value: legacy,
+        value: { ...legacy, initialOutreachToolCalls: 80, offerAiTimeoutMs: 1_500 },
         version: 5,
         updatedAt: new Date(),
         updatedBy: "admin",
@@ -427,7 +427,9 @@ test("existing recovery execution revisions inherit the configurable outreach ce
 
   const policy = {
     ...legacy,
-    initialOutreachToolCalls: 80,
+    initialOutreachModelSteps: 120,
+    studioPreviewDeadlineMs: 180_000,
+    recoveryDelayMinutes: 0,
     initialOutreachMaxToolCalls: 96,
     initialOutreachMaxProductDetailReads: 72,
   };

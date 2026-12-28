@@ -1,4 +1,4 @@
-import { integer } from "./contract-fields";
+import { integer, wholeNumber } from "./contract-fields";
 import type { ConfigurationContract } from "./contract-types";
 
 /** The 120-second preview reservation is defined by Commerce src/commerce/preview/store.ts.
@@ -42,14 +42,8 @@ export const COMMERCE_PREVIEW_CONTRACTS: readonly ConfigurationContract[] = [
       "Studio-only execution budget; does not change production conversations.",
     canReset: true,
     fields: [
-      integer(
-        "deadlineMs",
-        "Deadline",
-        1,
-        APPROVED_PREVIEW_SLOT_MS - 30_000,
-        "ms",
-      ),
-      integer("outputTokens", "Output tokens", 1, 32768),
+      wholeNumber("deadlineMs", "Deadline", "ms"),
+      wholeNumber("outputTokens", "Output tokens"),
     ],
     defaults: { deadlineMs: 60_000, outputTokens: 1200 },
   },
