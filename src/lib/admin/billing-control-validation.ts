@@ -5,9 +5,8 @@ export type PlatformBillingPolicyInput = {
   globalPauseNewRecoveries: boolean;
   globalPauseAutomatedWhatsapp: boolean;
   absoluteOutboundHardLimit: number;
-  defaultWarningPercent: number;
   lifetimeFreeRecoveryAllowance: number;
-  dailyLifetimeFreeRecoveryLimit: number | null;
+  dailyLifetimeFreeRecoveryLimit?: number | null;
   minimumUpgradePremiumBps: number;
   defaultOutboundSoftLimit: number;
   defaultOutboundHardLimit: number;
@@ -63,70 +62,42 @@ export function parsePlatformBillingPolicyForm(
     throw new Error("Invalid policy version. Reload the page.");
   }
   const expectedVersion = Number(rawVersion);
-  const absoluteOutboundHardLimit = requiredPositiveInt(
+  const absoluteOutboundHardLimit = requiredDatabaseInt(
     formData.get("absoluteOutboundHardLimit"),
     "Absolute outbound hard limit",
   );
-  const defaultOutboundSoftLimit = requiredPositiveInt(
+  const defaultOutboundSoftLimit = requiredDatabaseInt(
     formData.get("defaultOutboundSoftLimit"),
     "Default outbound soft limit",
   );
-  const defaultOutboundHardLimit = requiredPositiveInt(
+  const defaultOutboundHardLimit = requiredDatabaseInt(
     formData.get("defaultOutboundHardLimit"),
     "Default outbound hard limit",
   );
-  const terminalMessageReservedSlots = requiredPositiveInt(
+  const terminalMessageReservedSlots = requiredDatabaseInt(
     formData.get("terminalMessageReservedSlots"),
     "Terminal message reserved slots",
   );
-  const whatsappRecipientSuppressionDays = requiredPositiveInt(
+  const whatsappRecipientSuppressionDays = requiredDatabaseInt(
     formData.get("whatsappRecipientSuppressionDays"),
     "WhatsApp recipient suppression days",
   );
-  if (defaultOutboundHardLimit < 2)
-    throw new Error("Default outbound hard limit must be at least 2.");
-  if (defaultOutboundSoftLimit > defaultOutboundHardLimit)
-    throw new Error(
-      "Default outbound soft limit must not exceed the hard limit.",
-    );
-  if (defaultOutboundHardLimit > absoluteOutboundHardLimit)
-    throw new Error(
-      "Default outbound hard limit must not exceed the absolute hard limit.",
-    );
-  if (terminalMessageReservedSlots >= defaultOutboundHardLimit)
-    throw new Error(
-      "Terminal message reserved slots must be lower than the default outbound hard limit.",
-    );
-  const defaultWarningPercent = requiredInt(
-    formData.get("defaultWarningPercent"),
-    "Warning threshold",
-  );
-  if (defaultWarningPercent < 0 || defaultWarningPercent > 100) {
-    throw new Error("Warning threshold must be between 0 and 100 percent.");
-  }
-  const lifetimeFreeRecoveryAllowance = requiredInt(
+  const lifetimeFreeRecoveryAllowance = requiredDatabaseInt(
     formData.get("lifetimeFreeRecoveryAllowance"),
     "Lifetime Free recovery grant",
   );
-  if (lifetimeFreeRecoveryAllowance < 0) {
-    throw new Error("Lifetime Free recovery grant must be non-negative.");
-  }
   const rawDailyLimit = formData.get("dailyLifetimeFreeRecoveryLimit");
   const dailyLifetimeFreeRecoveryLimit =
-    rawDailyLimit === null || rawDailyLimit === ""
-      ? null
-      : requiredInt(rawDailyLimit, "Daily lifetime credit limit");
-  if (dailyLifetimeFreeRecoveryLimit !== null &&
-    (dailyLifetimeFreeRecoveryLimit < 0 || dailyLifetimeFreeRecoveryLimit > 2147483647))
-    throw new Error("Daily lifetime credit limit must be between 0 and 2147483647.");
-  const minimumUpgradePremiumValue = formData.get("minimumUpgradePremiumBps");
+    rawDailyLimit === null
+      ? undefined
+      : rawDailyLimit === ""
+        ? null
+        : requiredDatabaseInt(rawDailyLimit, "Daily lifetime credit limit");
+  const rawPremium = formData.get("minimumUpgradePremiumBps");
   const minimumUpgradePremiumBps =
-    minimumUpgradePremiumValue === null || minimumUpgradePremiumValue === ""
-      ? 2000
-      : requiredInt(minimumUpgradePremiumValue, "Minimum upgrade premium");
-  if (minimumUpgradePremiumBps < 0 || minimumUpgradePremiumBps > 10_000) {
-    throw new Error("Minimum upgrade premium must be between 0 and 10000 bps.");
-  }
+    rawPremium === null || rawPremium === ""
+      ? 2_000
+      : requiredDatabaseInt(rawPremium, "Minimum upgrade premium");
   return {
     expectedVersion,
     globalPauseNewRecoveries: checkbox(formData, "globalPauseNewRecoveries"),
@@ -135,9 +106,10 @@ export function parsePlatformBillingPolicyForm(
       "globalPauseAutomatedWhatsapp",
     ),
     absoluteOutboundHardLimit,
-    defaultWarningPercent,
     lifetimeFreeRecoveryAllowance,
-    dailyLifetimeFreeRecoveryLimit,
+    ...(dailyLifetimeFreeRecoveryLimit !== undefined && {
+      dailyLifetimeFreeRecoveryLimit,
+    }),
     minimumUpgradePremiumBps,
     defaultOutboundSoftLimit,
     defaultOutboundHardLimit,
@@ -205,6 +177,16 @@ function requiredInt(value: FormDataEntryValue | null, label: string): number {
   }
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed)) throw new Error(`${label} is invalid.`);
+  return parsed;
+}
+
+function requiredDatabaseInt(
+  value: FormDataEntryValue | null,
+  label: string,
+): number {
+  const parsed = requiredInt(value, label);
+  if (parsed < -2_147_483_648 || parsed > 2_147_483_647)
+    throw new Error(`${label} exceeds database integer precision.`);
   return parsed;
 }
 

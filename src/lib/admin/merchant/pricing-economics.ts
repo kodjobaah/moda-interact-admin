@@ -527,7 +527,7 @@ export function evaluateMerchantPricingPair(
       "CURRENCY_MISMATCH",
       "Plan currencies must be equal normalized ISO-style codes.",
     );
-  if (!isNonNegativeSafeInteger(minimumUpgradePremiumBps))
+  if (!Number.isSafeInteger(minimumUpgradePremiumBps))
     return invalidPair(
       lowerPlan.id,
       higherPlan.id,

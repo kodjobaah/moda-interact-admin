@@ -236,7 +236,7 @@ export function evaluateUpgradeEconomicsCost({
 
   if (
     !isNonNegativeSafeInteger(topUpCostMinor) ||
-    !isNonNegativeSafeInteger(minimumUpgradePremiumBps)
+    !Number.isSafeInteger(minimumUpgradePremiumBps)
   ) {
     return unverified(
       "INVALID_TOPUP_CONFIGURATION",

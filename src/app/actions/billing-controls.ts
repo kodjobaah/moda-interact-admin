@@ -97,9 +97,11 @@ export async function mutatePlatformBillingPolicyAction(
           globalPauseNewRecoveries: values.globalPauseNewRecoveries,
           globalPauseAutomatedWhatsapp: values.globalPauseAutomatedWhatsapp,
           absoluteOutboundHardLimit: values.absoluteOutboundHardLimit,
-          defaultWarningPercent: values.defaultWarningPercent,
           lifetimeFreeRecoveryAllowance: values.lifetimeFreeRecoveryAllowance,
-          dailyLifetimeFreeRecoveryLimit: values.dailyLifetimeFreeRecoveryLimit,
+          ...(values.dailyLifetimeFreeRecoveryLimit !== undefined && {
+            dailyLifetimeFreeRecoveryLimit:
+              values.dailyLifetimeFreeRecoveryLimit,
+          }),
           defaultOutboundSoftLimit: values.defaultOutboundSoftLimit,
           defaultOutboundHardLimit: values.defaultOutboundHardLimit,
           terminalMessageReservedSlots: values.terminalMessageReservedSlots,
@@ -119,7 +121,7 @@ export async function mutatePlatformBillingPolicyAction(
         } else {
           // Preserve the historical create-on-missing path, but reject competing creators.
           await transaction.platformBillingPolicy.create({
-            data: { id: "default", ...fields },
+            data: { id: "default", defaultWarningPercent: 80, ...fields },
           });
         }
         const after = await transaction.platformBillingPolicy.findUniqueOrThrow(

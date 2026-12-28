@@ -11,17 +11,19 @@ const tabs = [
 type Tab = (typeof tabs)[number][0];
 
 export function PlatformPolicyTabs({
+  initialTab = "billing",
   billing,
   commerce,
   mcp,
   deliveryContinuity,
 }: {
+  initialTab?: Tab;
   billing: ReactNode;
   commerce: ReactNode;
   mcp: ReactNode;
   deliveryContinuity?: ReactNode;
 }) {
-  const [active, setActive] = useState<Tab>("billing");
+  const [active, setActive] = useState<Tab>(initialTab);
   const panels: Record<Tab, ReactNode> = {
     billing,
     commerce,

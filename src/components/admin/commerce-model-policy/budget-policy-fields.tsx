@@ -65,7 +65,7 @@ export function BudgetPolicyFields({
                 id={`commerce-budget-${field.key}`}
                 name={enabled ? field.key : undefined}
                 type="number"
-                min="1"
+                min={optional ? 1 : undefined}
                 step="1"
                 inputMode="numeric"
                 value={enabled ? (values[field.key] ?? "") : ""}

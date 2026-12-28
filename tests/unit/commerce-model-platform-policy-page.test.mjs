@@ -14,6 +14,9 @@ function setup(
   {
     billingPolicy = { id: "billing-policy" },
     commerceHistoryPage = "1",
+    commerce,
+    section,
+    cursor,
     dashboardError,
   } = {},
 ) {
@@ -28,55 +31,40 @@ function setup(
     "src/components/admin/platform-policy-tabs.tsx",
     { react: h.react, "react/jsx-runtime": h.jsxRuntime },
   );
-  const recoveryContract = { key: "commerce.recoveryExecution" };
-  const replyContract = { key: "commerce.recoveryReply" };
-  const replyLayoutsContract = { key: "commerce.recoveryReplyLayouts" };
-  const deliveryContract = { key: "recovery.deliveryContinuity" };
-  const testNames = {
-    [recoveryContract.key]: "recovery-execution",
-    [replyContract.key]: "recovery-reply",
-    [replyLayoutsContract.key]: "recovery-reply-layouts",
-    [deliveryContract.key]: "delivery-continuity",
-  };
-  const recovery = { snapshot: { version: 1 }, history: { entries: [] } };
+  const recoverySections = [
+    { id: "recovery", key: "commerce.recoveryExecution" },
+    { id: "replies", key: "commerce.recoveryReply" },
+    { id: "layouts", key: "commerce.recoveryReplyLayouts" },
+    { id: "live", key: null },
+  ];
   const pageModule = loadPolicyModule(
     "src/app/(protected)/system-controls/platform-policy/page.tsx",
     {
       "@/components/admin/platform-policy-tabs": tabs,
-      "@/components/admin/platform-configuration/configuration-editor": {
-        ConfigurationEditor: (props) =>
-          h.jsxRuntime.jsx("section", {
-            "data-testid": `${testNames[props.contract.key]}-policy`,
-            ...props,
-          }),
-      },
-      "@/components/admin/platform-configuration/configuration-history": {
-        ConfigurationHistoryPanel: (props) =>
-          h.jsxRuntime.jsx("section", {
-            "data-testid": `${testNames[props.keyName]}-history`,
-            ...props,
-          }),
-      },
-      "@/lib/admin/platform-configuration/contracts": {
-        PLATFORM_POLICY_REGISTRY: new Map([
-          [recoveryContract.key, recoveryContract],
-          [replyContract.key, replyContract],
-          [replyLayoutsContract.key, replyLayoutsContract],
-          [deliveryContract.key, deliveryContract],
-        ]),
-        publicContracts: (registry) => [...registry.values()],
-      },
-      "@modainteract/moda-interact-shared/commerce": {
-        RECOVERY_REPLY_LAYOUTS_KEY: replyLayoutsContract.key,
-      },
-      "@/lib/admin/platform-configuration/service": {
-        configurationPageData: async (key) => {
-          calls.recovery.push(key);
-          if (role !== "SUPER_ADMIN")
-            throw new Error("Forbidden recovery execution read");
-          return recovery;
+      "@/components/admin/commerce-model-policy/commerce-execution-policy-navigation":
+        {
+          CommerceExecutionPolicyNavigation: ({ selected, children }) =>
+            h.jsxRuntime.jsx("section", {
+              "data-testid": "commerce-navigation",
+              selected,
+              children,
+            }),
         },
+      "@/lib/admin/platform-configuration/platform-policy-navigation": {
+        commercePolicySections: recoverySections,
       },
+      "@/lib/admin/platform-configuration/delivery-continuity-contract": {
+        DELIVERY_CONTINUITY_KEY: "recovery.deliveryContinuity",
+      },
+      "@/components/admin/platform-configuration/platform-policy-editor-panel":
+        {
+          readPlatformPolicyEditor: async (key, cursor) => {
+            calls.recovery.push({ key, cursor });
+            if (role !== "SUPER_ADMIN")
+              throw new Error("Forbidden recovery execution read");
+            return h.jsxRuntime.jsx("section", { "data-testid": key });
+          },
+        },
       "react/jsx-runtime": h.jsxRuntime,
       "@/components/admin/admin-shell": {
         AdminShell: ({ children }) => h.jsxRuntime.jsx("main", { children }),
@@ -132,7 +120,12 @@ function setup(
     dashboard,
     async render() {
       const page = await pageModule.default({
-        searchParams: Promise.resolve({ commerceHistoryPage }),
+        searchParams: Promise.resolve({
+          commerceHistoryPage,
+          commerce,
+          section,
+          cursor,
+        }),
       });
       return h.render(() => page, {});
     },
@@ -171,50 +164,11 @@ test("SUPER_ADMIN can see billing plus LIVE policy/history, with correct paginat
   assert.equal(context.calls.billing, 1);
   assert.deepEqual(context.calls.commerce, [4]);
   assert.deepEqual(context.calls.recovery, [
-    "commerce.recoveryExecution",
-    "commerce.recoveryReply",
-    "commerce.recoveryReplyLayouts",
-    "recovery.deliveryContinuity",
+    { key: "recovery.deliveryContinuity", cursor: undefined },
   ]);
-  assert.equal(
-    byTestId(root, "delivery-continuity-policy")?.props.contract.key,
-    "recovery.deliveryContinuity",
-  );
-  assert.equal(
-    byTestId(root, "delivery-continuity-history")?.props.keyName,
-    "recovery.deliveryContinuity",
-  );
-  assert.equal(
-    byTestId(root, "recovery-execution-policy")?.props.contract.key,
-    "commerce.recoveryExecution",
-  );
-  assert.equal(
-    byTestId(root, "recovery-execution-history")?.props.keyName,
-    "commerce.recoveryExecution",
-  );
-  const deliveryTab = findElement(
-    root,
-    (node) => node.props.id === "platform-policy-tab-deliveryContinuity",
-  );
-  const deliveryPanel = findElement(
-    root,
-    (node) => node.props.id === "platform-policy-panel-deliveryContinuity",
-  );
-  const billingPanel = findElement(
-    root,
-    (node) => node.props.id === "platform-policy-panel-billing",
-  );
-  const commercePanel = findElement(
-    root,
-    (node) => node.props.id === "platform-policy-panel-commerce",
-  );
-  assert.equal(deliveryTab?.props["aria-controls"], deliveryPanel?.props.id);
-  assert.ok(byTestId(deliveryPanel, "delivery-continuity-policy"));
-  assert.ok(byTestId(deliveryPanel, "delivery-continuity-history"));
-  assert.equal(byTestId(billingPanel, "delivery-continuity-policy"), undefined);
-  assert.ok(byTestId(commercePanel, "recovery-reply-policy"));
-  assert.ok(byTestId(commercePanel, "recovery-reply-layouts-policy"));
-  assert.ok(byTestId(commercePanel, "recovery-reply-layouts-history"));
+  assert.equal(byTestId(root, "commerce-navigation")?.props.selected, "live");
+  assert.ok(byTestId(root, "recovery.deliveryContinuity"));
+  assert.equal(byTestId(root, "commerce.recoveryExecution"), undefined);
   assert.ok(byTestId(root, "billing-policy"));
   assert.ok(byTestId(root, "mcp-platform-policy"));
   const livePolicy = byTestId(root, "live-platform-policy");
@@ -231,4 +185,24 @@ test("SUPER_ADMIN handles absent LIVE default without hiding billing controls", 
   const root = await context.render();
   assert.ok(byTestId(root, "billing-policy"));
   assert.equal(byTestId(root, "live-platform-policy")?.props.policy, null);
+});
+
+test("opens the selected commerce policy and its history without loading the other commerce editors", async () => {
+  const context = setup("SUPER_ADMIN", {
+    section: "commerce",
+    commerce: "replies",
+    cursor: "older",
+  });
+  const root = await context.render();
+  assert.deepEqual(context.calls.commerce, []);
+  assert.deepEqual(context.calls.recovery, [
+    { key: "commerce.recoveryReply", cursor: "older" },
+    { key: "recovery.deliveryContinuity", cursor: undefined },
+  ]);
+  assert.equal(
+    byTestId(root, "commerce-navigation")?.props.selected,
+    "replies",
+  );
+  assert.ok(byTestId(root, "commerce.recoveryReply"));
+  assert.equal(byTestId(root, "commerce.recoveryReplyLayouts"), undefined);
 });

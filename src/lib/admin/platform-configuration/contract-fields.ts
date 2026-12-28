@@ -25,6 +25,18 @@ export const integer = (
   description: `Whole number from ${min} to ${max}${unit ? ` ${unit}` : ""}.`,
 });
 
+export const wholeNumber = (
+  name: string,
+  label: string,
+  unit?: string,
+): Extract<FieldContract, { kind: "integer" }> => ({
+  name,
+  label,
+  kind: "integer",
+  unit,
+  description: unit ? `Whole number in ${unit}.` : "Whole number.",
+});
+
 export const httpsUrl = (
   name: string,
   label: string,

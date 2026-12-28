@@ -4,11 +4,13 @@ import type { ConfigurationHistory } from "@/lib/admin/platform-configuration/re
 export function ConfigurationHistoryPanel({
   history,
   keyName,
+  pageHref = `/system-controls/platform-configuration?key=${encodeURIComponent(keyName)}`,
   secret = false,
   title = "Revision history",
 }: {
   history: ConfigurationHistory;
   keyName: string;
+  pageHref?: string;
   secret?: boolean;
   title?: string;
 }) {
@@ -71,7 +73,7 @@ export function ConfigurationHistoryPanel({
       {history.nextCursor && (
         <Link
           className="mt-4 inline-block text-sm underline"
-          href={`/system-controls/platform-configuration?key=${encodeURIComponent(keyName)}&cursor=${encodeURIComponent(history.nextCursor)}`}
+          href={`${pageHref}&cursor=${encodeURIComponent(history.nextCursor)}`}
         >
           Older history
         </Link>

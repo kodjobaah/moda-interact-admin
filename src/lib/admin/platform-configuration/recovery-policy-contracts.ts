@@ -2,14 +2,11 @@ import {
   DEFAULT_COMMERCE_RUNNER_LIMITS,
   DEFAULT_RECOVERY_REPLY_DELIVERY_PARTS,
   DEFAULT_RECOVERY_REPLY_LAYOUTS,
-  MAX_RECOVERY_REPLY_DELIVERY_PARTS,
-  MIN_RECOVERY_REPLY_DELIVERY_PARTS,
   RECOVERY_REPLY_EXECUTION_KEY,
   RECOVERY_REPLY_LAYOUTS_KEY,
   RecoveryReplyLayoutsSchema,
 } from "@modainteract/moda-interact-shared/commerce";
-import { APPROVED_PREVIEW_SLOT_MS } from "./commerce-preview-contracts";
-import { integer } from "./contract-fields";
+import { wholeNumber } from "./contract-fields";
 import type { ConfigurationContract } from "./contract-types";
 
 export const RECOVERY_WHATSAPP_DELIVERY_KEY = "recovery.whatsappDelivery";
@@ -52,26 +49,16 @@ export const RECOVERY_POLICY_CONTRACTS: readonly ConfigurationContract[] = [
     canReset: true,
     defaultsOnRead: true,
     fields: [
-      integer("modelSteps", "Model steps", 1, 64),
+      wholeNumber("modelSteps", "Model steps"),
       {
-        ...integer(
-          "remoteCalls",
-          "Tool calls per reply",
-          1,
-          Number.MAX_SAFE_INTEGER,
-        ),
+        ...wholeNumber("remoteCalls", "Tool calls per reply"),
         description:
           "Total tool calls per reply, including calls reserved for verifying product facts and offers.",
       },
       {
-        ...integer(
-          "maxDeliveryParts",
-          "Maximum delivery parts per reply",
-          MIN_RECOVERY_REPLY_DELIVERY_PARTS,
-          MAX_RECOVERY_REPLY_DELIVERY_PARTS,
-        ),
+        ...wholeNumber("maxDeliveryParts", "Maximum delivery parts per reply"),
         description:
-          "For ordered recovery replies, use 1 for text only, 2 for a branding header and answer, or 3 to include the product photo row above the answer.",
+          "For ordered recovery replies, use 1 for text only, 2 for a branding header and answer, or 3 to include the product photo row above the answer. Higher values allow every currently supported part.",
       },
     ],
     defaults: {
@@ -114,225 +101,168 @@ export const RECOVERY_POLICY_CONTRACTS: readonly ConfigurationContract[] = [
     kind: "policy",
     requiredRole: "SUPER_ADMIN",
     description:
-      "Shared production recovery limits and Studio test defaults. Studio can override the preview defaults for isolated tests; hard safety ceilings remain enforced.",
+      "Background recovery limits and Studio initial reminder defaults. A Studio run can override the preview defaults.",
     canReset: true,
     defaultsOnRead: true,
     fields: [
       {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachModelSteps",
           "Initial outreach model steps",
-          1,
-          64,
         ),
         section: "Initial outreach",
       },
       {
-        ...integer(
-          "initialOutreachToolCalls",
-          "Initial outreach tool calls",
-          1,
-          Number.MAX_SAFE_INTEGER,
-        ),
-        section: "Initial outreach",
-      },
-      {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachMaxToolCalls",
           "Maximum initial outreach tool calls",
-          1,
-          Number.MAX_SAFE_INTEGER,
         ),
         section: "Initial outreach",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachDeadlineMs",
           "Initial outreach deadline",
-          1000,
-          90000,
           "ms",
         ),
         section: "Initial outreach",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachOutputTokens",
           "Initial outreach output tokens",
-          1,
-          32768,
         ),
         section: "Initial outreach",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachMaxProductDetailReads",
           "Maximum product detail reads",
-          1,
-          Number.MAX_SAFE_INTEGER,
         ),
         section: "Initial outreach",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachMaxToolResultBytes",
           "Maximum tool result size",
-          1024,
-          1048576,
           "bytes",
         ),
         section: "Initial outreach",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "initialOutreachMaxModelRequestBytes",
           "Maximum model request size",
-          1024,
-          4194304,
           "bytes",
         ),
         section: "Initial outreach",
       },
       {
-        ...integer("offerMaxCandidates", "Recovery offer candidates", 1, 100),
+        ...wholeNumber("offerMaxCandidates", "Recovery offer candidates"),
         section: "Offer verification",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "offerVerificationTimeoutMs",
           "Offer verification timeout",
-          100,
-          30000,
           "ms",
         ),
         section: "Offer verification",
       },
       {
-        ...integer("offerAiTimeoutMs", "Offer AI timeout", 100, 30000, "ms"),
-        section: "Offer verification",
-      },
-      {
-        ...integer(
+        ...wholeNumber(
           "offerEvidenceMaxAgeMs",
           "Maximum offer evidence age",
-          1000,
-          600000,
           "ms",
         ),
         section: "Offer verification",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "offerEvidenceMaxLifetimeMs",
           "Maximum offer evidence lifetime",
-          1000,
-          600000,
           "ms",
         ),
         section: "Offer verification",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "outreachRevalidationTimeoutMs",
           "Outreach revalidation timeout",
-          100,
-          60000,
           "ms",
         ),
         section: "Offer verification",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "discountSourceReadTimeoutMs",
           "Discount source read timeout",
-          100,
-          60000,
           "ms",
         ),
         section: "Offer verification",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "recoveryDelayMinutes",
           "Default recovery delay",
-          1,
-          1440,
           "minutes",
         ),
         section: "Recovery timing",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "recoveryCandidateTtlBufferMs",
           "Recovery candidate retention buffer",
-          60000,
-          86400000,
           "ms",
         ),
         section: "Recovery timing",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "abandonedCheckoutMaxCandidates",
           "Abandoned checkout lookup limit",
-          1,
-          100,
         ),
         section: "Recovery timing",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "abandonedCheckoutLookupWindowMs",
           "Abandoned checkout lookup window",
-          60000,
-          3600000,
           "ms",
         ),
         section: "Recovery timing",
       },
       {
-        ...integer(
-          "studioPreviewModelSteps",
-          "Studio preview model steps",
-          1,
-          64,
-        ),
+        ...wholeNumber("studioPreviewModelSteps", "Studio preview model steps"),
         section: "Studio test defaults",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "studioPreviewRemoteCalls",
           "Studio preview remote calls",
-          1,
-          Number.MAX_SAFE_INTEGER,
         ),
         description:
           "Maximum tool calls for a Studio initial reminder preview.",
         section: "Studio test defaults",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "studioPreviewDeadlineMs",
           "Studio preview deadline",
-          1000,
-          APPROVED_PREVIEW_SLOT_MS - 30000,
           "ms",
         ),
         section: "Studio test defaults",
       },
       {
-        ...integer(
+        ...wholeNumber(
           "studioPreviewOutputTokens",
           "Studio preview output tokens",
-          1,
-          32768,
         ),
         section: "Studio test defaults",
       },
     ],
     defaults: {
       initialOutreachModelSteps: 8,
-      initialOutreachToolCalls: 16,
       initialOutreachMaxToolCalls: 64,
       initialOutreachDeadlineMs: 45000,
       initialOutreachOutputTokens: 512,
@@ -341,7 +271,6 @@ export const RECOVERY_POLICY_CONTRACTS: readonly ConfigurationContract[] = [
       initialOutreachMaxModelRequestBytes: 131072,
       offerMaxCandidates: 8,
       offerVerificationTimeoutMs: 2000,
-      offerAiTimeoutMs: 1500,
       offerEvidenceMaxAgeMs: 60000,
       offerEvidenceMaxLifetimeMs: 60000,
       outreachRevalidationTimeoutMs: 15000,

@@ -42,8 +42,8 @@ export function compositeProfileError(value: unknown): string | null {
       field.kind === "integer" &&
       (typeof v !== "number" ||
         !Number.isSafeInteger(v) ||
-        v < field.min ||
-        v > field.max)
+        (field.min !== undefined && v < field.min) ||
+        (field.max !== undefined && v > field.max))
     )
       return `${field.label}: enter a whole number from ${field.min} to ${field.max}.`;
     if (

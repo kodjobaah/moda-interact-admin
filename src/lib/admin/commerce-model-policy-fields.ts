@@ -44,8 +44,8 @@ export class CommerceBudgetValidationError extends Error {
   }
 }
 
-function positiveSafeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+function safeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value);
 }
 
 /** Reject unsupported JSON versions and keys; never silently replace an unknown policy. */
@@ -74,10 +74,10 @@ export function readCommerceModelBudget(
     throw new Error("CommerceAgent policy contains unsupported budget fields.");
   }
   if (
-    !positiveSafeInteger(source.deadlineMs) ||
-    !positiveSafeInteger(source.outputTokens) ||
+    !safeInteger(source.deadlineMs) ||
+    !safeInteger(source.outputTokens) ||
     (source.initialOutreachToolCalls !== undefined &&
-      !positiveSafeInteger(source.initialOutreachToolCalls))
+      !safeInteger(source.initialOutreachToolCalls))
   ) {
     throw new Error("CommerceAgent policy contains invalid budget values.");
   }
@@ -94,11 +94,11 @@ function parseField(
   errors: CommerceBudgetFieldErrors,
 ): number {
   const input = typeof value === "string" ? value.trim() : "";
-  if (!/^[1-9]\d*$/.test(input) || !Number.isSafeInteger(Number(input))) {
+  if (!/^-?\d+$/.test(input) || !Number.isSafeInteger(Number(input))) {
     const label =
       COMMERCE_MODEL_BUDGET_FIELDS.find((field) => field.key === key)?.label ??
       key;
-    errors[key] = `${label} must be a positive whole number.`;
+    errors[key] = `${label} must be a whole number.`;
     return 0;
   }
   return Number(input);
