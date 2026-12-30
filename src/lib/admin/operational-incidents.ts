@@ -1,3 +1,4 @@
+import { OperationalIncidentProviderResponseSchema } from "@modainteract/moda-interact-shared/incidents";
 import { prisma } from "../prisma";
 import { requirePlatformAdminRead } from "../auth/platform-admin";
 
@@ -17,7 +18,7 @@ const bounded = (value?: string) =>
 const key = (value?: string) =>
   value && /^[a-f0-9]{64}$/.test(value) ? value : undefined;
 
-/** Authenticated, bounded, read-only operational triage. No raw event payloads. */
+/** Authenticated, bounded, read-only operational summaries. */
 export async function getOperationalIncidents(
   input: OperationalIncidentQuery = {},
 ) {
@@ -110,4 +111,35 @@ export async function getOperationalIncidentDetail(incidentKey: string) {
     },
   });
   return incident;
+}
+
+/** Read one captured response after verifying platform-admin access. */
+export async function getOperationalIncidentProviderResponse(
+  incidentKey: string,
+  eventId?: string,
+) {
+  await requirePlatformAdminRead();
+  if (!key(incidentKey)) return null;
+  if (eventId && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(eventId))
+    return null;
+
+  const [event] = await prisma.$queryRaw<{
+    occurredAt: Date;
+    providerResponse: unknown;
+  }[]>`
+    SELECT e."occurredAt", e."providerResponse"
+    FROM support."OperationalIncidentEvent" e
+    JOIN support."OperationalIncident" i ON i."id" = e."incidentId"
+    WHERE i."incidentKey" = ${incidentKey}
+      AND i."category" = 'PROVIDER_FAILURE'
+      AND e."providerResponse" IS NOT NULL
+      AND e."id" = COALESCE(${eventId ?? null}::uuid, e."id")
+    ORDER BY e."occurredAt" DESC, e."id" DESC
+    LIMIT 1
+  `;
+  if (!event) return null;
+  const response = OperationalIncidentProviderResponseSchema.safeParse(event.providerResponse);
+  return response.success
+    ? { occurredAt: event.occurredAt, response: response.data }
+    : null;
 }

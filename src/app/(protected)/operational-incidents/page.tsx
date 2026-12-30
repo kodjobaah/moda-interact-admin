@@ -2,10 +2,12 @@ import Link from "next/link";
 import { operationalIncidentAction } from "@/app/actions/operational-incidents";
 import { getPlatformAdminPrincipal } from "@/lib/auth/platform-admin";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { OperationalIncidentResponse } from "@/components/admin/operational-incident-provider-response";
 import { requirePlatformAdminPage } from "@/lib/auth/platform-admin";
 import {
   getOperationalIncidents,
   getOperationalIncidentDetail,
+  getOperationalIncidentProviderResponse,
   type IncidentFilter,
 } from "@/lib/admin/operational-incidents";
 
@@ -46,6 +48,11 @@ export default async function OperationalIncidentsPage({
   });
   const selected = first(params.incident);
   const detail = selected ? await getOperationalIncidentDetail(selected) : null;
+  const responseEvent = first(params.response);
+  const providerCapture =
+    detail?.category === "PROVIDER_FAILURE"
+      ? await getOperationalIncidentProviderResponse(detail.incidentKey, responseEvent)
+      : null;
   const query = (overrides: Record<string, string | number | undefined>) => {
     const url = new URLSearchParams();
     for (const [field, val] of Object.entries({
@@ -196,6 +203,18 @@ export default async function OperationalIncidentsPage({
                     </div>
                   ))}
                 </dl>
+                {providerCapture ? (
+                  <OperationalIncidentResponse
+                    response={providerCapture.response}
+                    capturedAt={date(providerCapture.occurredAt)}
+                  />
+                ) : (
+                  detail.category === "PROVIDER_FAILURE" && (
+                    <p className="mb-4 text-sm text-gray-600">
+                      No provider response was captured for this selection.
+                    </p>
+                  )
+                )}
                 {detail.category === "SHOPIFY_SUBSCRIPTION_BILLING" && (
                   <div
                     className="rounded border p-3 text-sm space-y-2"
@@ -338,6 +357,20 @@ export default async function OperationalIncidentsPage({
                         Actor: {event.actorPlatformAdminId ?? "System"} ·
                         Correlation: {event.correlationId ?? "—"}
                       </div>
+                      {detail.category === "PROVIDER_FAILURE" &&
+                        event.eventType === "OCCURRED" && (
+                          <Link
+                            className="text-sm underline"
+                            href={query({
+                              incident: detail.incidentKey,
+                              response: event.id,
+                              page,
+                            })}
+                            prefetch={false}
+                          >
+                            View captured response
+                          </Link>
+                        )}
                       {event.errorMessage && (
                         <div className="mt-1 whitespace-pre-wrap break-words text-gray-700">
                           Error: {event.errorMessage}

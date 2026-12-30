@@ -17,12 +17,12 @@ test("incident list is internal and Merchant Support remains independent", () =>
   assert.match(page, /getOperationalIncidentDetail/);
   assert.match(
     page,
-    /\['Last error \(redacted\)', detail\.lastErrorMessage \?\? '—'\]/,
+    /\[\s*["']Last error \(redacted\)["'],\s*detail\.lastErrorMessage \?\? ["']—["']\s*\]/,
   );
   assert.match(page, /\{event\.errorMessage &&/);
   assert.match(
     page,
-    /<div className="mt-1 whitespace-pre-wrap break-words text-gray-700">Error: \{event\.errorMessage\}<\/div>/,
+    /<div className="mt-1 whitespace-pre-wrap break-words text-gray-700">\s*Error: \{event\.errorMessage\}\s*<\/div>/,
   );
   const detailReader = reader.slice(
     reader.indexOf("export async function getOperationalIncidentDetail"),
@@ -53,4 +53,20 @@ test("incident mutations require platform-admin auth and compare-and-swap revisi
   assert.match(source, /Resolution rationale is required/);
   assert.match(source, /SHOPIFY_SUBSCRIPTION_BILLING/);
   assert.match(source, /tx\.subscription\.findUnique/);
+});
+
+test("raw provider bodies are loaded only by the protected incident response reader", () => {
+  const source = read("src/lib/admin/operational-incidents.ts");
+  const boundary = source.indexOf(
+    "export async function getOperationalIncidentProviderResponse",
+  );
+  assert.ok(boundary > 0);
+  assert.doesNotMatch(source.slice(0, boundary), /providerResponse/);
+  const reader = source.slice(boundary);
+  assert.match(
+    reader,
+    /await requirePlatformAdminRead\(\)[\s\S]*?prisma\.\$queryRaw/,
+  );
+  assert.match(reader, /"incidentKey" = \${incidentKey}/);
+  assert.match(reader, /"category" = 'PROVIDER_FAILURE'/);
 });
