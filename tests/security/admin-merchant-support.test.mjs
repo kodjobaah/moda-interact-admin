@@ -102,6 +102,147 @@ test("bounds protected shop suggestions and aligns search with brand/domain matc
   assert.ok(result.values.includes(8));
 });
 
+test("starts a support thread with its first message and never sends on a conflict", () => {
+  const result = runBehaviorScript(`
+    import { startAdministrativeConversation } from ${JSON.stringify(moduleUrl)};
+    async function start({ language = 'en', active = true, conflict = false, body = 'Hello' } = {}) {
+      const operations = [];
+      let message;
+      let conversation;
+      let translation;
+      const database = {
+        $transaction: async (callback) => {
+          operations.push('begin');
+          const result = await callback({
+            $queryRaw: async (query) => {
+              if (query.sql.includes('"commerce"."Shop"')) {
+                operations.push('active-shop');
+                if (!query.sql.includes('"status" =') || !query.sql.includes("'ACTIVE'")) {
+                  throw new Error('Active shop check is missing');
+                }
+                return active ? [{ defaultLanguageTag: language }] : [];
+              }
+              if (query.sql.includes('FROM "public"."PlatformAdmin"')) {
+                return [{
+                  id: 'development-platform-admin',
+                  provider: 'development',
+                  providerSubject: 'development-platform-admin',
+                  email: 'development-platform-admin@local.invalid',
+                  displayName: 'Development Platform Admin',
+                  role: 'SUPER_ADMIN',
+                  active: true,
+                }];
+              }
+              operations.push('existing-thread');
+              return [{ id: 'existing-thread' }];
+            },
+            $executeRaw: async (query) => {
+              if (query.sql.includes('INSERT INTO "support"."MerchantSupportThread"')) {
+                operations.push('create-thread');
+                if (!query.sql.includes('ON CONFLICT ("shopId") DO NOTHING')) {
+                  throw new Error('Shop conflict handling is missing');
+                }
+                conversation = query.values.slice(0, 3);
+                return conflict ? 0 : 1;
+              }
+              if (query.sql.includes('INSERT INTO "support"."MerchantSupportMessage"')) {
+                operations.push('publish-message');
+                message = query.values.slice(0, 9);
+              }
+              if (query.sql.includes('INSERT INTO "support"."MerchantMessageTranslation"')) {
+                operations.push('persist-translation');
+                translation = query.values.slice(0, 4);
+              }
+              if (query.sql.includes('UPDATE "support"."MerchantSupportThread"')) {
+                operations.push('update-thread');
+              }
+              return 1;
+            },
+          });
+          operations.push('commit');
+          return result;
+        },
+      };
+      const queue = {
+        add: async (_name, payload) => {
+          if (payload.translationId !== translation?.[0]) {
+            throw new Error('Translation dispatch must reference the persisted translation');
+          }
+          operations.push('queue-translation');
+        },
+      };
+      try {
+        const result = await startAdministrativeConversation({ shopId: 'shop-1', body, database, queue });
+        return { result, operations, conversation, message, translation };
+      } catch (error) {
+        return { error: error.message, operations };
+      }
+    }
+    console.log(JSON.stringify({
+      available: await start(),
+      translated: await start({ language: 'de' }),
+      existing: await start({ conflict: true }),
+      inactive: await start({ active: false }),
+      invalid: await start({ body: '' }),
+    }));
+  `);
+
+  assert.deepEqual(result.available.operations, [
+    "begin",
+    "active-shop",
+    "create-thread",
+    "publish-message",
+    "update-thread",
+    "commit",
+  ]);
+  const { threadId, messageId, started, translationId } =
+    result.available.result;
+  assert.equal(started, true);
+  assert.equal(translationId, null);
+  const [createdThreadId, shopId, adminId] = result.available.conversation;
+  assert.equal(createdThreadId, threadId);
+  assert.equal(shopId, "shop-1");
+  assert.deepEqual(result.available.message.slice(0, 7), [
+    messageId,
+    threadId,
+    "AVAILABLE",
+    "Hello",
+    "en-GB",
+    "en",
+    adminId,
+  ]);
+  assert.ok(result.available.message[7]);
+  assert.equal(result.available.message[8], 0);
+  assert.equal(result.translated.message[2], "PROCESSING");
+  assert.equal(result.translated.message[7], null);
+  assert.deepEqual(result.translated.translation, [
+    result.translated.result.translationId,
+    result.translated.result.messageId,
+    "en-GB",
+    "de",
+  ]);
+  assert.deepEqual(result.translated.operations.slice(-3), [
+    "update-thread",
+    "commit",
+    "queue-translation",
+  ]);
+  assert.deepEqual(result.existing.result, {
+    threadId: "existing-thread",
+    started: false,
+  });
+  assert.deepEqual(result.existing.operations, [
+    "begin",
+    "active-shop",
+    "create-thread",
+    "existing-thread",
+    "commit",
+  ]);
+  assert.equal(result.inactive.error, "Active shop not found.");
+  assert.deepEqual(result.inactive.operations, ["begin", "active-shop"]);
+  assert.ok(result.invalid.error);
+  assert.deepEqual(result.invalid.operations, []);
+});
+
 test("enforces the Unicode body limit and owner recheck", () => {
   const result = runBehaviorScript(`
     import {
@@ -420,7 +561,7 @@ test("materializes development attribution for every FK-backed support mutation"
         /ensureDevelopmentPlatformAdmin\(transaction, principal\)/g,
       ) ?? []
     ).length,
-    4,
+    5,
   );
   assert.match(
     source,

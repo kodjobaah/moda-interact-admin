@@ -598,6 +598,110 @@ export async function getMerchantSupportThread(
   return { thread, messages };
 }
 
+export type MerchantSupportRecipient = {
+  shopId: string;
+  domain: string;
+  brandName: string | null;
+  threadId: string | null;
+};
+
+export async function findMerchantSupportRecipients(input: {
+  query: string;
+  database?: DatabaseClient;
+}): Promise<MerchantSupportRecipient[]> {
+  await requirePlatformAdminRead();
+  const query = input.query.trim().slice(0, 120);
+  if (query.length < 2) return [];
+  const pattern = `%${query}%`;
+  const database: DatabaseClient =
+    input.database ?? (prisma as unknown as DatabaseClient);
+
+  return database.$queryRaw<MerchantSupportRecipient[]>(Prisma.sql`
+    SELECT s."id" AS "shopId", s."domain", sb."brandName", t."id" AS "threadId"
+    FROM "commerce"."Shop" s
+    LEFT JOIN "commerce"."ShopBrand" sb ON sb."shopId" = s."id"
+    LEFT JOIN "support"."MerchantSupportThread" t ON t."shopId" = s."id"
+    WHERE s."status" = 'ACTIVE'
+      AND (s."domain" ILIKE ${pattern} OR sb."brandName" ILIKE ${pattern})
+    ORDER BY (lower(s."domain") = lower(${query})) DESC, s."domain", s."id"
+    LIMIT 8
+  `);
+}
+
+async function publishAdministrativeMessage(
+  transaction: TransactionClient,
+  input: {
+    threadId: string;
+    body: string;
+    platformAdminId: string;
+    defaultLanguageTag: string | null;
+    merchantMessageVersion: number;
+  },
+): Promise<{ messageId: string; translationId: string | null }> {
+  const messageId = randomUUID();
+  const target = targetLanguage(input.defaultLanguageTag);
+  const needsTranslation = requiresMerchantTranslation(
+    PLATFORM_SUPPORT_LANGUAGE_TAG,
+    target,
+  );
+  const state = needsTranslation ? "PROCESSING" : "AVAILABLE";
+  const now = new Date();
+  await transaction.$executeRaw(Prisma.sql`
+    INSERT INTO "support"."MerchantSupportMessage" (
+      "id", "threadId", "kind", "state", "originalBody", "sourceLanguageTag",
+      "displayLanguageTag", "platformAdminId", "availableAt",
+      "respondsThroughMerchantVersion", "createdAt", "updatedAt"
+    ) VALUES (
+      ${messageId}, ${input.threadId}, 'ADMINISTRATIVE',
+      CAST(${state} AS "support"."MerchantSupportMessageState"), ${input.body},
+      ${PLATFORM_SUPPORT_LANGUAGE_TAG}, ${target}, ${input.platformAdminId},
+      ${needsTranslation ? null : now}, ${input.merchantMessageVersion}, ${now}, ${now}
+    )
+  `);
+
+  let translationId: string | null = null;
+  if (needsTranslation) {
+    translationId = randomUUID();
+    await transaction.$executeRaw(Prisma.sql`
+      INSERT INTO "support"."MerchantMessageTranslation" (
+        "id", "messageId", "direction", "sourceLanguageTag", "targetLanguageTag",
+        "status", "createdAt", "updatedAt"
+      ) VALUES (
+        ${translationId}, ${messageId}, 'ADMIN_TO_MERCHANT',
+        ${PLATFORM_SUPPORT_LANGUAGE_TAG}, ${target}, 'PENDING', ${now}, ${now}
+      )
+    `);
+  }
+
+  await transaction.$executeRaw(Prisma.sql`
+    UPDATE "support"."MerchantSupportThread"
+    SET "lastMessageAt" = ${now},
+      "lastAdministrativeMessageAt" = CASE
+        WHEN ${!needsTranslation} AND "merchantMessageVersion" = ${input.merchantMessageVersion}
+          THEN ${now}
+        ELSE "lastAdministrativeMessageAt"
+      END,
+      "needsAdminResponse" = CASE
+        WHEN ${!needsTranslation} AND "merchantMessageVersion" = ${input.merchantMessageVersion} THEN false
+        ELSE "needsAdminResponse"
+      END,
+      "updatedAt" = ${now}
+    WHERE "id" = ${input.threadId}
+  `);
+  return { messageId, translationId };
+}
+
+async function dispatchAdministrativeTranslation(
+  translationId: string | null,
+  queue: SupportQueue | null | undefined,
+): Promise<void> {
+  if (!translationId) return;
+  await enqueueDispatchBestEffort(
+    translationId,
+    queue === undefined ? await getMerchantCommunicationsQueue() : queue,
+  );
+}
+
 export async function composeAdministrativeMessage(input: {
   threadId: string;
   body: string;
@@ -608,7 +712,6 @@ export async function composeAdministrativeMessage(input: {
   const body = AuthoredSupportBodySchema.parse(input.body);
   const database: DatabaseClient =
     input.database ?? (prisma as unknown as DatabaseClient);
-  const messageId = randomUUID();
   const result = await database.$transaction(async (transaction) => {
     await ensureDevelopmentPlatformAdmin(transaction, principal);
     const rows = await transaction.$queryRaw<
@@ -636,67 +739,87 @@ export async function composeAdministrativeMessage(input: {
       );
     }
 
-    const target = targetLanguage(thread.defaultLanguageTag);
-    const needsTranslation = requiresMerchantTranslation(
-      PLATFORM_SUPPORT_LANGUAGE_TAG,
-      target,
-    );
-    const state = needsTranslation ? "PROCESSING" : "AVAILABLE";
-    const now = new Date();
-    await transaction.$executeRaw(Prisma.sql`
-      INSERT INTO "support"."MerchantSupportMessage" (
-        "id", "threadId", "kind", "state", "originalBody", "sourceLanguageTag",
-        "displayLanguageTag", "platformAdminId", "availableAt",
-        "respondsThroughMerchantVersion", "createdAt", "updatedAt"
-      ) VALUES (
-        ${messageId}, ${input.threadId}, 'ADMINISTRATIVE',
-        CAST(${state} AS "support"."MerchantSupportMessageState"), ${body},
-        ${PLATFORM_SUPPORT_LANGUAGE_TAG}, ${target}, ${principal.id},
-        ${needsTranslation ? null : now}, ${thread.merchantMessageVersion}, ${now}, ${now}
-      )
-    `);
-
-    let translationId: string | null = null;
-    if (needsTranslation) {
-      translationId = randomUUID();
-      await transaction.$executeRaw(Prisma.sql`
-        INSERT INTO "support"."MerchantMessageTranslation" (
-          "id", "messageId", "direction", "sourceLanguageTag", "targetLanguageTag",
-          "status", "createdAt", "updatedAt"
-        ) VALUES (
-          ${translationId}, ${messageId}, 'ADMIN_TO_MERCHANT',
-          ${PLATFORM_SUPPORT_LANGUAGE_TAG}, ${target}, 'PENDING', ${now}, ${now}
-        )
-      `);
-    }
-
-    await transaction.$executeRaw(Prisma.sql`
-      UPDATE "support"."MerchantSupportThread"
-      SET "lastMessageAt" = ${now},
-        "lastAdministrativeMessageAt" = CASE
-          WHEN ${!needsTranslation} AND "merchantMessageVersion" = ${thread.merchantMessageVersion}
-            THEN ${now}
-          ELSE "lastAdministrativeMessageAt"
-        END,
-        "needsAdminResponse" = CASE
-          WHEN ${!needsTranslation} AND "merchantMessageVersion" = ${thread.merchantMessageVersion} THEN false
-          ELSE "needsAdminResponse"
-        END,
-        "updatedAt" = ${now}
-      WHERE "id" = ${input.threadId}
-    `);
-    return { translationId };
+    return publishAdministrativeMessage(transaction, {
+      threadId: input.threadId,
+      body,
+      platformAdminId: principal.id,
+      defaultLanguageTag: thread.defaultLanguageTag,
+      merchantMessageVersion: thread.merchantMessageVersion,
+    });
   });
 
-  if (result.translationId) {
-    await enqueueDispatchBestEffort(
-      result.translationId,
-      input.queue === undefined
-        ? await getMerchantCommunicationsQueue()
-        : input.queue,
-    );
+  await dispatchAdministrativeTranslation(result.translationId, input.queue);
+  return result;
+}
+
+export async function startAdministrativeConversation(input: {
+  shopId: string;
+  body: string;
+  database?: DatabaseClient;
+  queue?: SupportQueue | null;
+}): Promise<
+  | { threadId: string; started: false }
+  | {
+      threadId: string;
+      started: true;
+      messageId: string;
+      translationId: string | null;
+    }
+> {
+  const principal = await requirePlatformAdminMutation();
+  const body = AuthoredSupportBodySchema.parse(input.body);
+  const database: DatabaseClient =
+    input.database ?? (prisma as unknown as DatabaseClient);
+
+  const result = await database.$transaction(async (transaction) => {
+    const [shop] = await transaction.$queryRaw<
+      Array<{ defaultLanguageTag: string | null }>
+    >(Prisma.sql`
+      SELECT "defaultLanguageTag"
+      FROM "commerce"."Shop"
+      WHERE "id" = ${input.shopId} AND "status" = 'ACTIVE'
+      FOR SHARE
+    `);
+    if (!shop) throw new Error("Active shop not found.");
+
+    await ensureDevelopmentPlatformAdmin(transaction, principal);
+    const threadId = randomUUID();
+    const now = new Date();
+    const inserted = await transaction.$executeRaw(Prisma.sql`
+      INSERT INTO "support"."MerchantSupportThread" (
+        "id", "shopId", "assignedPlatformAdminId", "assignedAt",
+        "createdAt", "updatedAt"
+      ) VALUES (
+        ${threadId}, ${input.shopId}, ${principal.id}, ${now}, ${now}, ${now}
+      )
+      ON CONFLICT ("shopId") DO NOTHING
+    `);
+
+    if (inserted === 0) {
+      const [existing] = await transaction.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`
+          SELECT "id" FROM "support"."MerchantSupportThread"
+          WHERE "shopId" = ${input.shopId}
+        `,
+      );
+      if (!existing) throw new Error("Support thread not found.");
+      return { threadId: existing.id, started: false } as const;
+    }
+
+    const message = await publishAdministrativeMessage(transaction, {
+      threadId,
+      body,
+      platformAdminId: principal.id,
+      defaultLanguageTag: shop.defaultLanguageTag,
+      merchantMessageVersion: 0,
+    });
+    return { threadId, started: true, ...message } as const;
+  });
+
+  if (result.started) {
+    await dispatchAdministrativeTranslation(result.translationId, input.queue);
   }
-  return { messageId, translationId: result.translationId };
+  return result;
 }
 
 export async function requestFailedTranslationReconciliation(input: {
