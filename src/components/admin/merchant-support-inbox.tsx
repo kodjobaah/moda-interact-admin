@@ -9,12 +9,14 @@ import {
 } from "@modainteract/moda-interact-shared/merchant-communications";
 import {
   composeAdministrativeMessageAction,
+  findMerchantSupportRecipientsAction,
   getMerchantSupportShopSuggestionsAction,
   releaseMerchantSupportThreadOwnershipAction,
   reassignMerchantSupportThreadOwnershipAction,
   requestAdditionalTranslationAction,
   requestTranslationReconciliationAction,
   requestFailedTranslationsReconciliationAction,
+  startAdministrativeConversationAction,
   takeMerchantSupportThreadOwnershipAction,
 } from "@/app/actions/merchant-support";
 import { Pagination } from "./pagination";
@@ -22,6 +24,7 @@ import { Icon } from "./icons";
 import { adminI18n, adminStatusLabel } from "@/i18n";
 import type { PlatformAdminPrincipal } from "@/lib/auth/platform-admin";
 import type {
+  MerchantSupportRecipient,
   MerchantSupportShopSuggestion,
   MerchantSupportThreadDetail,
   PendingSupportFilter,
@@ -95,6 +98,10 @@ export function MerchantSupportInbox({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [startingConversation, setStartingConversation] = useState(false);
+  const [existingConversationNotice, setExistingConversationNotice] = useState<
+    string | null
+  >(null);
   const [searchValue, setSearchValue] = useState(search);
   const [suggestions, setSuggestions] = useState<
     MerchantSupportShopSuggestion[]
@@ -146,9 +153,15 @@ export function MerchantSupportInbox({
     suggestionRequestSequence.current += 1;
     setSuggestions([]);
     setActiveSuggestionIndex(-1);
+    openThread(suggestion.threadId);
+  }
+
+  function openThread(threadId: string, started?: boolean) {
+    setStartingConversation(false);
+    setExistingConversationNotice(started === false ? threadId : null);
     router.push(
       withParamUpdates("/merchant-support", params, {
-        thread: suggestion.threadId,
+        thread: threadId,
         page: 1,
         search: null,
       }),
@@ -170,16 +183,27 @@ export function MerchantSupportInbox({
             and durable recovery requests.
           </p>
         </div>
-        {principal.role === "SUPER_ADMIN" ? (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={globalReconcile}
+            onClick={() => setStartingConversation((starting) => !starting)}
             disabled={isPending}
-            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            aria-expanded={startingConversation}
+            className="rounded-md bg-[var(--brand-800)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
-            Reconcile failed translations
+            {startingConversation ? "Cancel" : "Start conversation"}
           </button>
-        ) : null}
+          {principal.role === "SUPER_ADMIN" ? (
+            <button
+              type="button"
+              onClick={globalReconcile}
+              disabled={isPending}
+              className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            >
+              Reconcile failed translations
+            </button>
+          ) : null}
+        </div>
       </header>
 
       {error ? (
@@ -349,6 +373,10 @@ export function MerchantSupportInbox({
               pending.items.map((item) => (
                 <Link
                   key={item.id}
+                  onClick={() => {
+                    setStartingConversation(false);
+                    setExistingConversationNotice(null);
+                  }}
                   href={withParamUpdates("/merchant-support", params, {
                     thread: item.id,
                   })}
@@ -393,13 +421,31 @@ export function MerchantSupportInbox({
           aria-labelledby="support-thread-heading"
           className="min-w-0 rounded-xl border border-[var(--brand-200)] bg-white shadow-sm"
         >
-          {thread ? (
-            <ThreadPanel
-              thread={thread}
-              principal={principal}
+          {startingConversation ? (
+            <StartConversationPanel
+              openThread={openThread}
               runAction={runAction}
               isPending={isPending}
             />
+          ) : thread ? (
+            <>
+              {existingConversationNotice === thread.thread.id ? (
+                <p
+                  role="status"
+                  className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900"
+                >
+                  A conversation already exists for this shop. Your message has
+                  not been sent.
+                </p>
+              ) : null}
+              <ThreadPanel
+                key={thread.thread.id}
+                thread={thread}
+                principal={principal}
+                runAction={runAction}
+                isPending={isPending}
+              />
+            </>
           ) : (
             <div className="flex min-h-[420px] items-center justify-center p-8 text-center">
               <div>
@@ -407,7 +453,10 @@ export function MerchantSupportInbox({
                   name="message"
                   className="mx-auto h-10 w-10 text-[var(--brand-300)]"
                 />
-                <h2 className="mt-4 font-semibold text-[var(--brand-900)]">
+                <h2
+                  id="support-thread-heading"
+                  className="mt-4 font-semibold text-[var(--brand-900)]"
+                >
                   Select a support thread
                 </h2>
                 <p className="mt-2 max-w-sm text-sm text-gray-500">
@@ -419,6 +468,167 @@ export function MerchantSupportInbox({
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function StartConversationPanel({
+  openThread,
+  runAction,
+  isPending,
+}: {
+  openThread: (threadId: string, started?: boolean) => void;
+  runAction: (action: () => Promise<unknown>) => void;
+  isPending: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [recipients, setRecipients] = useState<
+    MerchantSupportRecipient[] | null
+  >(null);
+  const [recipient, setRecipient] = useState<MerchantSupportRecipient | null>(
+    null,
+  );
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [isSearching, startSearch] = useTransition();
+
+  function searchShops(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (query.trim().length < 2 || isSearching) return;
+
+    setSearchError(null);
+    setRecipients(null);
+    startSearch(async () => {
+      try {
+        setRecipients(await findMerchantSupportRecipientsAction({ query }));
+      } catch {
+        setSearchError("Shop search failed. Try again.");
+      }
+    });
+  }
+
+  return (
+    <div>
+      <div className="space-y-4 p-5">
+        <h2
+          id="support-thread-heading"
+          className="text-xl font-bold text-[var(--brand-900)]"
+        >
+          Start conversation
+        </h2>
+        {recipient ? (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[var(--brand-900)]">
+                {recipient.domain}
+              </p>
+              {recipient.brandName ? (
+                <p className="text-xs text-gray-500">{recipient.brandName}</p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRecipient(null)}
+              disabled={isPending}
+              className="text-sm font-semibold text-[var(--brand-800)] underline disabled:opacity-50"
+            >
+              Change shop
+            </button>
+          </div>
+        ) : (
+          <>
+            <form onSubmit={searchShops}>
+              <label
+                htmlFor="support-recipient-search"
+                className="text-sm font-semibold text-[var(--brand-900)]"
+              >
+                Shop domain or brand name
+              </label>
+              <div className="mt-2 flex gap-2">
+                <input
+                  id="support-recipient-search"
+                  type="search"
+                  value={query}
+                  maxLength={120}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setRecipients(null);
+                    setSearchError(null);
+                  }}
+                  disabled={isSearching}
+                  className="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={isSearching || query.trim().length < 2}
+                  className="rounded-md border border-[var(--brand-200)] px-3 py-2 text-sm font-semibold text-[var(--brand-800)] disabled:opacity-50"
+                >
+                  {isSearching ? "Searching…" : "Search"}
+                </button>
+              </div>
+            </form>
+            {searchError ? (
+              <p role="alert" className="text-sm text-red-700">
+                {searchError}
+              </p>
+            ) : null}
+            {recipients?.length === 0 ? (
+              <p role="status" className="text-sm text-gray-500">
+                No active shops match your search.
+              </p>
+            ) : null}
+            {recipients?.length ? (
+              <ul
+                aria-label="Matching shops"
+                className="divide-y divide-gray-100 rounded-md border border-gray-200"
+              >
+                {recipients.map((shop) => (
+                  <li key={shop.shopId}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        shop.threadId
+                          ? openThread(shop.threadId)
+                          : setRecipient(shop)
+                      }
+                      className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                    >
+                      <span>
+                        <span className="font-semibold text-[var(--brand-900)]">
+                          {shop.domain}
+                        </span>
+                        {shop.brandName ? (
+                          <span className="block text-xs text-gray-500">
+                            {shop.brandName}
+                          </span>
+                        ) : null}
+                      </span>
+                      {shop.threadId ? (
+                        <span className="text-xs text-gray-500">
+                          Open conversation
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        )}
+      </div>
+      {recipient ? (
+        <ComposeBox
+          label="First message"
+          sendMessage={async (body) => {
+            const result = await startAdministrativeConversationAction({
+              shopId: recipient.shopId,
+              body,
+            });
+            openThread(result.threadId, result.started);
+          }}
+          runAction={runAction}
+          isPending={isPending}
+        />
+      ) : null}
     </div>
   );
 }
@@ -483,7 +693,12 @@ function ThreadPanel({
         ))}
       </ol>
       <ComposeBox
-        threadId={thread.thread.id}
+        sendMessage={(body) =>
+          composeAdministrativeMessageAction({
+            threadId: thread.thread.id,
+            body,
+          })
+        }
         enabled={isOwner}
         runAction={runAction}
         isPending={isPending}
@@ -731,13 +946,15 @@ function SupportMessage({
 }
 
 function ComposeBox({
-  threadId,
-  enabled,
+  label = "Compose administrative reply",
+  sendMessage,
+  enabled = true,
   runAction,
   isPending,
 }: {
-  threadId: string;
-  enabled: boolean;
+  label?: string;
+  sendMessage: (body: string) => Promise<unknown>;
+  enabled?: boolean;
   runAction: (action: () => Promise<unknown>) => void;
   isPending: boolean;
 }) {
@@ -746,6 +963,7 @@ function ComposeBox({
   const count = countUnicodeGraphemes(body);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!enabled || isPending) return;
     const result = AuthoredSupportBodySchema.safeParse(body);
     if (!result.success) {
       setError("Message must contain between 1 and 500 graphemes.");
@@ -753,7 +971,7 @@ function ComposeBox({
     }
     setError(null);
     runAction(async () => {
-      await composeAdministrativeMessageAction({ threadId, body });
+      await sendMessage(result.data);
       setBody("");
     });
   }
@@ -764,7 +982,7 @@ function ComposeBox({
           htmlFor="admin-support-compose"
           className="text-sm font-semibold text-[var(--brand-900)]"
         >
-          Compose administrative reply
+          {label}
         </label>
         <span aria-live="polite" className="text-xs text-gray-500">
           {count}/500 graphemes
